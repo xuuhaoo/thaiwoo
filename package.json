@@ -1,0 +1,13 @@
+{
+  "name": "thaiwoo-lan",
+  "private": true,
+  "scripts": {
+    "start": "node lan.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "8.23.3"
+  }
+}
