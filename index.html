@@ -187,7 +187,7 @@ a{color:#8ee0ff;text-underline-offset:3px}small{font-size:12px;color:var(--muted
 .switcher button{flex:1;min-height:37px;border-radius:9px;color:#d5e2ed;font-size:13px;letter-spacing:.32px;padding:2px 4px}
 .switcher button.on,.switcher [aria-pressed=true]{background:#f9fcff;color:#132d46;font-weight:650;box-shadow:0 2px 6px #07172950}
 .dialogActions{display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:20px}.dialogActions button{flex:1}
-.stationList .option{padding:7px 6px}.stationList .grade-badge{font-size:19px;height:30px;min-width:40px;padding:0 4px;border:0}.stationList small{margin-left:auto}
+
 .statGrid{grid-template-columns:repeat(3,1fr);background:#FFFFFF0d;border-radius:13px;padding:14px 7px;text-align:center;gap:15px 5px;margin:20px 0}
 .statGrid b{display:block;font-size:17px;margin:4px auto 0}
 .score{display:flex;align-items:flex-end;gap:16px;margin-bottom:16px}
@@ -370,7 +370,8 @@ button{min-width:24px;min-height:24px}
  #tech button,.touch #tech button{min-width:56px;font-size:12px}#tech{padding:3px}
  #notice,#tip{top:calc(var(--t) + 60px);font-size:11px}
  #liftBar{padding:9px 11px 10px;min-width:0;width:276px;left:var(--l);transform:none}
- .liftMain small,.liftMain .roundIcon{display:none}.liftMain h2{font-size:14px;margin:0}.liftMain b{font-size:19px}
+ .liftMain small{display:block;max-width:134px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;letter-spacing:0}
+ .liftMain .roundIcon{flex-shrink:0;width:44px;height:44px}.liftMain h2{font-size:14px;margin:0}.liftMain b{font-size:19px}
  .liftActions button{font-size:12px;padding:0 7px}#liftBar .rail{margin:6px 0 9px}
  #skyMenu{max-height:calc(100dvh - var(--t) - var(--b) - 51px);overflow:auto;top:calc(var(--t) + 49px)}
  #skyMenu button{min-height:44px;padding:5px 10px}.dialogBody{padding:15px 18px}.dialogHead{padding:10px 19px}
@@ -460,12 +461,14 @@ button{min-width:24px;min-height:24px}
  .touch #hud[data-state=ski] #feedback{display:none}
  .touch #hud[data-state=ski] #mini{width:61px}
 }
-#hud.boarding #liftBar{display:flex;align-items:center;gap:12px;padding:9px 12px;min-width:0;width:auto;white-space:nowrap;left:50%;transform:translateX(-50%)}
+#hud.boarding:not(.clean) #liftBar{display:flex;align-items:center;gap:12px;padding:9px 12px;min-width:0;width:auto;white-space:nowrap;left:50%;transform:translateX(-50%)}
 #hud.boarding :is(#liftPct,#skipStop,#leaveLift,.roundIcon,#navigation){display:none}
 #hud.boarding .liftMain h2{font-size:15px;margin:1px 0}
 #hud.boarding .liftMain small{font-size:10px}
 #hud.boarding #liftBar .rail{position:absolute;bottom:0;left:7%;width:86%;margin:0;height:2px}
-#hud.boarding #faster{height:36px;min-width:48px}
+#hud.boarding #faster{height:40px;min-width:52px}
+#hud.arriving .liftActions{display:none}
+#leaveLift[aria-pressed=true]{background:#fff3dc;color:#80300a;transition:none}
 #hud.boarding .liftActions{gap:0}
 #walkBar{display:flex;align-items:center;gap:7px;padding:7px;grid-column:1/-1}
 #walkBar button{font-size:14px;padding:0 14px;min-height:43px;gap:8px}
@@ -476,6 +479,8 @@ button{min-width:24px;min-height:24px}
 #walkPin .ico{color:#ff9055;width:18px}
 #tip button{gap:6px;display:flex;align-items:center}
 .touch #walkBar kbd{display:none}
+.touch #walkBar{gap:9px}
+.touch #walkBar button{min-height:44px}
 @media(max-width:760px),(max-height:520px){
  #walkBar button{padding:0 9px;min-height:36px;font-size:12px}
  #walkBar{gap:4px;padding:5px}#walkBar kbd{display:none}
@@ -717,6 +722,7 @@ select#roomAddress{display:block;background:#10293e;border:1px solid #b6eaff42;b
  <section id="centerBar">
   <div id="walkBar" class="darkbox" hidden>
    <button class="go" data-do="walk"><span id="walkArrow" data-icon="up"></span><span id="walkAction"></span><kbd id="walkKey">W</kbd></button>
+   <button class="subtle" data-do="guide" id="walkGuide" title="切换雪道指引（Q）" hidden>换路标</button>
    <button class="subtle" data-do="otherLift" id="otherLift"></button>
    <button class="subtle" data-do="score" id="score">成绩</button>
   </div>
@@ -5279,7 +5285,7 @@ const gatesFor=(r,from=0,to=r.len)=>{
     gs.push({...at(r,s,side),width:10.2,side,index:i,pass:null});
   }return gs;
 };
-const prefs={skier:0,closeSkis:true,rhythm:false,assist:true,traffic:2,audio:true,mode:0,cam:0,quality:2,night:false,weather:1,snow:false,race:0};
+const prefs={skier:0,closeSkis:false,rhythm:false,assist:true,traffic:2,audio:true,mode:0,cam:0,quality:2,night:false,weather:1,snow:false,race:0};
 const finishBeam=r=>(r.apron?.from??r.len)-12;
 const makeInput=()=>({turn:0,push:0,brake:0,jump:false,carve:false,skid:false,seek:false,chase:null});
 const skiInput=makeInput();
@@ -5522,32 +5528,51 @@ class Rider{
       this.load=damp(this.load,1,8,dt);
       // Keep the run clock and stats frozen while skating across the apron.
       const a=this.approach,g=a.gate;
-      if(I.brake||I.skid||I.turn||I.push)a.auto=false;
+      if(I.brake||I.skid||I.turn||I.push&&!a.exit)a.auto=false;
+      if(a.ramp&&hypot(p.x-a.ramp.x,p.z-a.ramp.z)<1.37)a.ramp=null;
+      if(!a.ramp&&I.turn)a.follow=false;
       while(a.path.length>1&&hypot(p.x-a.path[0].x,p.z-a.path[0].z)<1.35)a.path.shift();
       const q=a.path[0],aim=atan2(q.x-p.x,p.z-q.z);
-      a.ready=hypot(p.x-g.x,p.z-g.z)<2.4;
+      a.ready=!a.exit&&hypot(p.x-g.x,p.z-g.z)<2.4;
       if(a.ready)a.auto=false;
-      const moving=!I.brake&&!I.skid&&(a.auto||I.push)&&(!a.ready||I.turn);
-      const delta=I.turn?I.turn*2.48:moving?clamp(8*wrap(aim-this.yaw),-3.1,3.1):0;
+      const moving=a.ramp||!I.brake&&!I.skid&&(a.auto||I.push)&&(!a.ready||I.turn);
+      const guide=a.ramp||a.auto||a.follow||!a.exit;
+      const delta=I.turn&&!a.ramp?I.turn*2.48:guide&&(moving||a.follow)?clamp(8*wrap(aim-this.yaw),-3.1,3.1):0;
       this.stepTurn=damp(this.stepTurn,clamp(delta*1.1,-1,1),19,dt);
       this.yaw=this.courseYaw=wrap(this.yaw+delta*dt);
       // Both push-offs in a stride add forward speed, in time with the edge load.
-      const pace=moving?(I.turn?2.35:3.15*max(0,cos(aim-this.yaw)))*(1+.14*this.walk*cos(2*this.pushPhase)):0;
+      const pace=moving?(I.turn&&!a.ramp?2.35:3.15*(guide?max(0,cos(aim-this.yaw)):1))*(1+.14*this.walk*cos(2*this.pushPhase)):0;
       this.speed=damp(this.speed,pace,pace?6:15,dt);
       if(this.speed<.01)this.speed=0;
       v.set(sin(this.yaw),0,-cos(this.yaw)).multiplyScalar(this.speed);
       const x=p.x+dt*v.x,z=p.z+dt*v.z;
       const obj=impactAt(x,z,.25);
       if(!obj||hypot(x-obj.x,z-obj.z)>hypot(p.x-obj.x,p.z-obj.z)){
-        const y=H(x,z);v.y=(y-p.y)/dt;p.set(x,y,z);groundNormal(x,z,n);
+        const ramp=a.ramp&&a.exit.deck;
+        const y=ramp?ramp.height(x,z):H(x,z);v.y=(y-p.y)/dt;p.set(x,y,z);
+        if(ramp)n.set(ramp.height(x-.4,z)-ramp.height(x+.4,z),.8,ramp.height(x,z-.4)-ramp.height(x,z+.4)).normalize();
+        else groundNormal(x,z,n);
       }else{
         const dx=x-obj.x,dz=z-obj.z,k=(obj.r+.34)/max(.001,hypot(dx,dz));
-        p.x=obj.x+dx*k;p.z=obj.z+dz*k;p.y=H(p.x,p.z);
+        p.x=obj.x+dx*k;p.z=obj.z+dz*k;p.y=a.ramp?a.exit.deck.height(p.x,p.z):H(p.x,p.z);
       }
       this.wedge=damp(this.wedge,!moving&&this.speed<.25&&hypot(n.x,n.z)>.04?1:0,7.5,dt);
       this.walk=this.pushAnim=damp(this.walk,smooth(.03,.78,this.speed),12,dt);
       this.pushPhase+=dt*(3.7+1.93*this.speed)*this.walk;
       this.body.step(this,I,dt);
+      if(a.exit&&!a.ramp&&moving&&this.speed>.65){
+        // Cross onto a piste in world space. Manual steering can pick up
+        // any run, even if it isn't the one marked by the walking guide.
+        const edge=nearest(p.x,p.z,guide?a.run:null,null,guide?null:this.yaw);
+        if(edge&&edge.s<edge.r.len-15&&(guide?hypot(p.x-g.x,p.z-g.z)<3.8:
+            edge.dist<.85*edge.w&&edge.ahead> -2&&cos(this.yaw-edge.yaw)>.16)){
+          this.track=this.origin=edge.r;this.line=edge;this.stop=edge.r.len;
+          this.entry=this.current=this.progress=this.from=this.safe=edge.s;
+          this.courseYaw=edge.yaw;
+          this.approach=null;this.state='ready';this.go();
+          this.onEvent('depart',edge.r);
+        }
+      }
       return;
     }
     if(this.state!=='ski'&&this.state!=='fall')return;
@@ -5727,7 +5752,8 @@ class Rider{
     this.grace=max(0,this.grace-dt);this.cool=max(0,this.cool-dt);
     this.compress=damp(this.compress,0,6,dt);
     this.wedge=damp(this.wedge,this.touch&&this.brakeMode==='wedge'?1:0,parallelStop||this.startBoost>0?22:8.5,dt);
-    this.tuck=damp(this.tuck,this.brakeMode?0:max(this.brace,(smooth(4,13,speed)*I.push)*(1-this.wedge)*(1-(edged?.16:.52)*abs(turnInput))),this.brace?8:5,dt);
+    // Normal push keeps the selected stance. Only a locked pursuit tucks the skier.
+    this.tuck=damp(this.tuck,this.brace,this.brace?8:5,dt);
     this.steer=damp(this.steer,turnInput,stepping?16:mode===1?11:mode===2?4.6:7.2,dt);
     // A GS entry briefly pivots the skis on flatter bases. The new
     // direction is latched until the next edge change or a neutral glide.
@@ -5877,7 +5903,9 @@ class Rider{
       const clean=edged&&!I.brake&&!I.skid&&!this.jumping&&!stepping&&this.brush<.08;
       const hold=clean?smooth(.015,.16,abs(this.edge))*(1-smooth(.38,1.75,abs(across)))*(1-this.skid)*(1-this.wedge):0;
       this.edgeGlide=damp(this.edgeGlide,hold,!clean?18:hold>this.edgeGlide?6:2.6,dt);
-      const drag=(lerp(.0054-.00284*this.tuck,.0018-.00016*this.tuck,this.edgeGlide)+.00094*smooth(36,46,speed))*speed*speed;
+      const driveGlide=this.brakeMode?0:I.push*smooth(4,13,speed)*(1-this.wedge)*(1-(edged?.16:.52)*abs(turnInput));
+      const dragCut=max(this.tuck,driveGlide);
+      const drag=(lerp(.0054-.00284*dragCut,.0018-.00016*dragCut,this.edgeGlide)+.00094*smooth(36,46,speed))*speed*speed;
       const friction=(.022+.007*(+prefs.snow))*gNormal*(1-.55*this.edgeGlide);
       const skid=tech.slip*(short?cut:(abs(this.rate)*.358+min(4,abs(across))*.201)*(clean&&abs(across)<.82?.36:1))*(.084+.916*smooth(.63,short?12:9,speed));
       // A parallel stop bites progressively as both skis turn across the fall line.
@@ -8194,14 +8222,44 @@ function makeTorso(parent,kit){
  }
  // The goggles cover the eyes. Shape cheeks, jaw, nose and chin as a
  // continuous surface down to the neck, with the buckle under the jaw.
- const jaw=cloth(face,skin,[[-.152,.003,.004,-.09],[-.149,.027,.029,-.09],[-.143,.045,.049,-.081],
+ const slices=kit.remote?(kit.fitted?40:32):64;
+ const profile=kit.fitted?[
+   [-.164,.00001,.00001,-.098],[-.163,.011,.014,-.095],[-.16,.02,.024,-.092],[-.155,.029,.033,-.087],
+   [-.149,.037,.044,-.081],[-.143,.044,.052,-.075],[-.137,.05,.059,-.069],[-.132,.055,.065,-.064],
+   [-.128,.059,.07,-.06],[-.126,.061,.073,-.0575],[-.124,.063,.076,-.055],[-.123,.064,.0775,-.05375],
+   [-.122,.065,.079,-.0525],[-.121,.066,.0805,-.05125],[-.12,.067,.082,-.05],[-.119,.068,.0835,-.04875],
+   [-.118,.069,.085,-.0475],[-.116,.071,.088,-.045],[-.113,.074,.092,-.0415],
+   [-.109,.0775,.097,-.037],[-.105,.081,.102,-.0325],[-.102,.0835,.105,-.03],[-.099,.086,.108,-.0275],
+   [-.096,.0885,.111,-.025],[-.092,.0915,.115,-.0215],[-.087,.095,.119,-.018],[-.08,.099,.124,-.014],
+   [-.07,.104,.128,-.011],[-.055,.109,.13,-.009],[-.04,.112,.132,-.008],[-.02,.114,.133,-.007],[.043,.115,.132,-.006]
+ ]:[[-.152,.003,.004,-.09],[-.149,.027,.029,-.09],[-.143,.045,.049,-.081],
    [-.133,.06,.066,-.068],[-.125,.072,.081,-.055],[-.119,.078,.092,-.045],[-.114,.082,.097,-.04],
    [-.108,.087,.101,-.034],[-.103,.09,.105,-.031],[-.098,.094,.111,-.027],[-.093,.097,.115,-.024],
    [-.087,.1,.12,-.021],[-.078,.104,.126,-.015],[-.065,.108,.128,-.011],[-.047,.111,.13,-.009],
-   [-.02,.114,.133,-.007],[.043,.115,.132,-.006]],kit.remote?32:64,0).geometry;
+   [-.02,.114,.133,-.007],[.043,.115,.132,-.006]];
+ const jaw=cloth(face,skin,profile,slices,0).geometry;
  const {position,color}=jaw.attributes;
  for(let i=0;i<position.count;i++){
    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+   if(kit.fitted){
+     // Concentrate the ring vertices on the visible lower face. Sculpt and
+     // tint both lips on that surface so the mouth never floats or clips.
+     const [,w,d,center]=profile[floor(i/(slices+1))],a=TAU*(i%(slices+1))/slices;
+     const angle=a+.66*sin(a),u=abs(w*sin(angle));
+     const front=1-smooth(-.72,-.25,cos(angle));
+     const tip=exp(-sqr(u/.012)-sqr((y+.094)/.011));
+     const wing=exp(-sqr((u-.009)/.006)-sqr((y+.099)/.0045));
+     const cheek=exp(-sqr((u-.055)/.029)-sqr((y+.087)/.025));
+     const line=y+.121-.0036*sqr(min(1,u/.023)),width=1-smooth(.012,.024,u);
+     const bow=.0011*exp(-sqr((u-.006)/.004));
+     const lip=width*(exp(-sqr((line-.0017-bow)/.0021))+.86*exp(-sqr((line+.0025)/.0026)));
+     const crease=(1-smooth(.019,.025,u))*exp(-sqr(line/.00106));
+     const depth=.013*tip+.004*wing+.005*cheek+.0022*lip+.0017*width*exp(-sqr(line/.006));
+     position.setXYZ(i,w*sin(angle),y,center+d*cos(angle)-front*depth);
+     const blush=front*(.115*cheek+.21*wing),shade=front*(.47*lip+.69*crease);
+     color.setXYZ(i,.99-.3*shade,.955-blush-.71*shade,.94-.52*blush-.55*shade);
+     continue;
+   }
    if(z>-.06)continue;
    const nose=exp(-sqr(x/.016)-sqr((y+.091)/.017));
    const cheek=exp(-sqr((abs(x)-.061)/.034)-sqr((y+.088)/.025));
@@ -8210,7 +8268,7 @@ function makeTorso(parent,kit){
    color.setXYZ(i,1-.13*lips,.97-.10*cheek-.48*lips,.97-.063*cheek-.29*lips);
  }
  jaw.computeVertexNormals();
- piping(face,kit.fitted?0x99433c:0x88493e,[[-.024,-.114,-.135],[-.013,-.117,-.139],
+ if(!kit.fitted)piping(face,0x88493e,[[-.024,-.114,-.135],[-.013,-.117,-.139],
    [0,-.118,-.14],[.013,-.117,-.139],[.024,-.114,-.135]],.00155);
  bake(face,head,vertexMaterial);
  cloth(shell,helmet?casing:kit.fitted?0xfff4f7:0x122235,[[-.064,.111,.144,.012],[-.04,.141,.161,.015],[-.005,.149,.17,.02],[.07,.152,.18,.012],[.119,.142,.157,.01],[.155,.117,.119,.008],[.18,.071,.078,.004],[.194,.014,.026],[.194,.001,.001]],32,.001);
@@ -8231,9 +8289,12 @@ function makeTorso(parent,kit){
      oval(shell,0x010712,x,.173-i*.014,.028,.009,.012,.06);
      oval(shell,0x060e17,x,.112-i*.005,.143-i*.017,.012,.021,.012);
    }
-   piping(shell,0x16212e,[[k*.115,-.077,-.015],[k*.101,-.105,-.039],
+   if(!kit.fitted)piping(shell,0x16212e,[[k*.115,-.077,-.015],[k*.101,-.105,-.039],
      [k*.079,-.13,-.053],[k*.043,-.149,-.062],[0,-.153,-.067]],.007);
  }
+ if(kit.fitted)piping(shell,0x16212e,[[-.112,-.071,-.008],[-.095,-.095,-.032],[-.075,-.117,-.047],
+   [-.053,-.137,-.057],[-.029,-.151,-.063],[0,-.157,-.067],[.029,-.151,-.063],[.053,-.137,-.057],
+   [.075,-.117,-.047],[.095,-.095,-.032],[.112,-.071,-.008]],.0056);
  box(shell,0x182839,0,.003,.199,.051,.086,.013,.006);
  box(shell,lens?glass:kit.ice,0,.005,.207,.03,.008,.003);
  box(shell,0xe4eff9,0,.058,.194,.057,.012,.005);
@@ -8551,6 +8612,9 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     ski.add(ski.board);ski.board.position.set(0,0,0);ski.board.rotation.set(0,0,0);
   }
   const p=r.pos,b=r.body,short=r.mode===1,crashed=r.state==='fall',air=!r.touch&&!r.rebound&&!crashed;
+  // The walking contact plane is also available on other clients. The
+  // station deck can be well above the terrain under the ramp.
+  const surface=r.state==='walk'?(x,z)=>p.y-((x-p.x)*r.n.x+(z-p.z)*r.n.z)/max(.6,r.n.y):H;
   let elapsedTurn=clamp((r.time-lastNow)/.008);
   let fall=smooth(.0,r.impactTime||.48,r.downTime),progress=smooth(.02,.75,r.downTime);
   const normalEase=(lastNow>=r.time||r.time<.02)?1:1-exp(-23*dt);
@@ -8629,11 +8693,11 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     s.position.set(x,y,lead);s.rotation.set(.0,-yaw,-tilt,'YXZ');
     if(r.touch&&!crashed){
       const wp=pred.copy(s.position).applyMatrix4(skeleton.matrixWorld);
-      s.position.y+=clamp((H(wp.x,wp.z)-wp.y+.004+y)/max(.7,normal.y),-.09,.09);
+      s.position.y+=clamp((surface(wp.x,wp.z)-wp.y+.004+y)/max(.7,normal.y),-.09,.09);
       const nose=local.set(0,0,-.64).applyQuaternion(s.quaternion).add(s.position).applyMatrix4(skeleton.matrixWorld);
-      const dy1=H(nose.x,nose.z)-nose.y;
+      const dy1=surface(nose.x,nose.z)-nose.y;
       const heel=local.set(0,0,.61).applyQuaternion(s.quaternion).add(s.position).applyMatrix4(skeleton.matrixWorld);
-      const dy2=H(heel.x,heel.z)-heel.y;
+      const dy2=surface(heel.x,heel.z)-heel.y;
       if(r.event?.bumps){
         s.rotation.x=clamp((dy1-dy2)*.76,-.42,.42);
         s.position.y+=clamp((dy1+dy2)*.46-.021,0,.103);
@@ -8644,11 +8708,11 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
         // on the actual heightfield. Pitch about it, raising just the tail.
         const front=pred.set(0,.004,-.70).applyQuaternion(s.quaternion).add(s.position).applyMatrix4(skeleton.matrixWorld);
         const back=local.set(0,.009,.765).applyQuaternion(s.quaternion).add(s.position).applyMatrix4(skeleton.matrixWorld);
-        const dn=H(front.x,front.z)-front.y,dtail=H(back.x,back.z)-back.y;
+        const dn=surface(front.x,front.z)-front.y,dtail=surface(back.x,back.z)-back.y;
         s.rotation.x+=clamp((dn-dtail)*normal.y*contact-f.lift,-.2,.2)/1.465;
         front.set(sign(tilt)*.056,.004,-.70).applyQuaternion(s.quaternion).add(s.position).applyMatrix4(skeleton.matrixWorld);
         const depth=.003+.013*f.load+.003*snowMix;
-        s.position.y+=clamp((H(front.x,front.z)-front.y-depth)*normal.y,-.12,.12)*contact;
+        s.position.y+=clamp((surface(front.x,front.z)-front.y-depth)*normal.y,-.12,.12)*contact;
       }
     }else if(air)s.rotation.x=.115*airK-.105*clamp(-r.vel.y/11)+k*.044;
     else s.rotation.x=fall*(k*r.fallDir*.164+.11);
@@ -8710,7 +8774,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     // A light brush of the glove in a deeply angulated, loaded arc.
     if(reachSnow>.0001){
       const dropPoint=pred.set(k*(1.279+.018*sin(elapsed*5)),0,-.368).applyMatrix4(skeleton.matrixWorld);
-      dropPoint.y=H(dropPoint.x,dropPoint.z)+.077;dropPoint.applyMatrix4(inv);
+      dropPoint.y=surface(dropPoint.x,dropPoint.z)+.077;dropPoint.applyMatrix4(inv);
       palm.lerp(dropPoint,reachSnow);
     }else if(deep>.05){
       palm.z-=.105*deep;palm.y+=.086*deep;palm.x+=inside*.055*deep;
@@ -8739,7 +8803,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     if(hug>0)end.lerp(local.set(k*.21,-.19,1).normalize().multiplyScalar(poleLength).add(palm),hug);
     if(pin&&!arm.pinned){
       arm.anchor.copy(end).applyMatrix4(skeleton.matrixWorld);
-      arm.anchor.y=H(arm.anchor.x,arm.anchor.z)+.012;
+      arm.anchor.y=surface(arm.anchor.x,arm.anchor.z)+.012;
       if(typeof poleDust==='function')poleDust(arm.anchor);
     }
     if(pin){
@@ -8749,7 +8813,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
       palm.y+=clamp(end.y+height-palm.y,-.024,.024);
     }else if(r.touch&&!crashed){
       const world=poleEnd.copy(end).applyMatrix4(skeleton.matrixWorld);
-      let gap=H(world.x,world.z)-world.y+.047;
+      let gap=surface(world.x,world.z)-world.y+.047;
       if(gap>0){end.y+=gap;end.z+=.1*gap}
     }
     arm.pinned=pin;
@@ -8758,7 +8822,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     arm.brush=0;
     if(reachSnow>.3){
       const brush=pred.copy(palm).applyMatrix4(skeleton.matrixWorld);
-      const level=H(brush.x,brush.z)+.068;
+      const level=surface(brush.x,brush.z)+.068;
       if(brush.y<level){brush.y=level;palm.copy(brush).applyMatrix4(inv)}
       arm.brush=1-smooth(.0,.105,brush.y-level);
       if(arm.brush>.09&&lastNow!==r.time&&typeof gloveDust==='function')gloveDust(brush,arm.brush,dt);
@@ -8770,7 +8834,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     arm.rod.scale.y=stature*(pin?clamp(axis.length()/poleLength,.98,1.02):1);arm.rod.quaternion.setFromUnitVectors(UP,axis.normalize());
     if(!pin&&!air){
        let tipWorld=pred.set(0,-poleLength,0).applyQuaternion(arm.rod.quaternion).add(palm).applyMatrix4(skeleton.matrixWorld);
-       let adjust=H(tipWorld.x,tipWorld.z)-tipWorld.y;
+       let adjust=surface(tipWorld.x,tipWorld.z)-tipWorld.y;
        if(adjust>0){
          let along=local.set(0,-poleLength,0).applyQuaternion(arm.rod.quaternion);
          const y=clamp(along.y+adjust+.018,.002-poleLength,poleLength-.002);
@@ -8783,7 +8847,7 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     skeleton.updateMatrixWorld(true);
     let clearance=100;
     function include(point,radius){
-      clearance=min(clearance,point.y-H(point.x,point.z)-radius);
+      clearance=min(clearance,point.y-surface(point.x,point.z)-radius);
     }
     include(body.head.getWorldPosition(local),.16);
     for(let arm of arms){
@@ -8806,14 +8870,14 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
     for(let arm of arms){
       const mid=pred.copy(arm.palm).applyMatrix4(skeleton.matrixWorld);
       const end=poleEnd.set(0,-1.127,0).applyMatrix4(arm.rod.matrixWorld);
-      const surf=H(end.x,end.z);
+      const surf=surface(end.x,end.z);
       if(end.y<surf-.022){
         end.y=surf+.014;
         arm.rod.quaternion.setFromUnitVectors(UP,end.sub(mid).normalize().applyQuaternion(new T.Quaternion().copy(skeleton.getWorldQuaternion(new T.Quaternion())).invert()).negate());
       }
     }
   }
-  contact.position.set(p.x,H(p.x,p.z)+.046,p.z);
+  contact.position.set(p.x,surface(p.x,p.z)+.046,p.z);
   alignGround(contact,r.n,r.facing);contact.rotateX(-PI*.5);
   contact.material.opacity=.35*(1-.82*smooth(0,1.65,r.jumpHeight))*(1-.32*snowMix);
   dress(r);
@@ -8822,34 +8886,40 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
  }
  // Boarding is solved in the carrier's frame. Use the same boots, bindings,
  // hands and two-link joint solver as downhill motion, without snow contact.
- function board(ride){
-   const {line,pos:a,boarding:t}=ride,{car,spec}=line,chair=!!spec.seats;
-   const seated=t>=ride.duration,rock=seated?smooth(0,8,ride.s-line.stops[ride.stop-1].s):0;
-   car.position.set(a.x,a.y,a.z);
-   car.rotation.set(.016*rock*sin(elapsed*1.29),-a.yaw,.022*rock*sin(1.78*elapsed),'YXZ');
+ function board(ride,seat=ride.seat){
+   const {line,car,boarding,duration}=ride,chair=!!line.spec.seats;
+   const {x,side,column}=seat,shared=!!ride.seats;
+   const exiting=ride.dwell>=0&&leavingAtStop(ride,seat);
+   const seated=boarding>=duration&&!exiting;
+   const t=boardingTime(ride,seat);
    root.position.copy(car.position);root.quaternion.copy(car.quaternion);
    skeleton.rotation.set(0,0,0);skeleton.position.set(0,0,0);
-   body.head.visible=!seated||ride.cam!==4;
+   body.head.visible=remote||!seated||ride.cam!==4;
    const sit=chair?smooth(1.19,2.16,t):smooth(7,7.92,t);
-   const lower=smooth(2.31,3.63,t),rest=smooth(3.99,4.52,t);
+   const lower=chair?smooth(.045,.71,car.closed):0,rest=chair?smooth(.885,1,car.closed):0;
    const bend=smooth(.85,1.94,t)-smooth(2,3.21,t);
    const lift=smooth(1.98,3.14,t),reach=smooth(3.09,4.28,t),slot=smooth(4.27,4.99,t);
-   const sideStep=smooth(5.04,5.86,t),enter=smooth(5.72,6.99,t),turnIn=smooth(6.49,7.26,t);
-   const opening=.655*(smooth(0,1.3,t)-smooth(7.37,8.24,t));
-   const facing=chair?0:PI*.5*(1-turnIn);
+   const sideStep=smooth(5.04,5.86,t),enter=smooth(5.72,6.99,t),turnIn=exiting?smooth(7.1,7.68,t):smooth(6.49,7.26,t);
+   // Face the door on the way out, then turn to collect the skis.
+   // Through passengers pull their feet in while someone passes.
+   const yieldSeat=!chair&&shared&&(ride.drop||line.stops[ride.stop].end)?
+     smooth(0,.45,ride.dwell)*sit*(1-smooth(.62,.73,ride.dwell/line.exitTime)):0;
+   const pass=exiting&&!chair?smooth(5.1,5.84,t):0;
+   const facing=chair?0:PI*.5*(1-side*turnIn)*(exiting?smooth(0,1.56,t)-2*pass:1);
    const stride=chair?0:(sin(PI*reach)*sin(2*PI*reach)+sin(PI*sideStep)*sin(2*PI*sideStep)+sin(PI*enter)*sin(4*PI*enter));
    let pitch;
    if(chair){
-     car.bar.rotation.x=2.04*(1-lower);
-     for(let i=0;i<car.rests.length;i++)car.rests[i].rotation.z=(i%2?1:-1)*PI*.5*(1-smooth(3.62,3.98,t));
-     const x=(spec.seats-1)*.2475;
      hip.set(x,lerp(-2.303,-2.603,sit)-.106*sin(PI*sit),lerp(-2.09+1.68*smooth(0,1.81,t),-.021,sit));
-     pitch=.22+.32*sin(PI*sit)-.205*sit+.24*sin(PI*lower);
+     pitch=.22+.32*sin(PI*sit)-.205*sit+.075*sin(PI*lower);
    }else{
-     for(let i=0;i<2;i++)car.doors[i].position.z=(i?1:-1)*opening;
-     hip.set(2.68+.36*smooth(.08,1.07,t)-1.06*reach-1.53*enter+.2055*sit,
-       -2.763-.465*bend+.026*abs(stride)-.411*sit,.91*(1-sideStep)+.26*turnIn+.27*sit);
-     pitch=.12+.94*bend+.23*sin(PI*reach)+.32*sin(PI*sit)-.1*sit;
+     const lane=shared?.56*column*(1-smooth(3.78,5.84,t)):0;
+     const out=exiting?PI*.5*(1-smooth(0,2.25,t)):0;
+     // Back up to the bench as the feet pivot, before bending forward.
+     const aisle=exiting?.55*smooth(6.88,7.51,t):shared?.30*sideStep+.25*smooth(6.46,7.13,t)+.02*yieldSeat:.26*turnIn+.27*sit;
+     const shift=shared?0:.2055;
+     hip.set(2.68+.36*smooth(.08,1.07,t)-1.06*reach+(x-1.98-shift)*enter+shift*sit+.56*(column-1.5)*sin(out),
+       -2.763-.465*bend+.026*abs(stride)-.411*sit+.36*yieldSeat,side*(lane*cos(out)+.91*(1-sideStep)+aisle));
+     pitch=.12+.94*bend+.23*sin(PI*reach)+(shared?.17:.32)*sin(PI*sit)-.1*sit-.096*pass*(1-sit);
    }
    // The seat and footrests are fixed. Only the seated torso varies in height.
    const trunk=body.hub,stature=kit.fitted?1:1+(look[6]-50)*.0026;
@@ -8869,15 +8939,22 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
        const step=smooth(k<0?.04:.5,k<0?.61:1.09,t);
        const slide=.36*step-.36*smooth(.08,1.07,t);
        s.position.set(hip.x+slide-.074*bend,-3.746+.136*sin(PI*step)-.056*step+.088*max(0,k*stride),hip.z);
-       s.position.addScaledVector(lateralAxis,k*(.146-.041*turnIn));
-       s.position.x-=.159*k*stride;s.position.z-=.145*turnIn+.45*sit+.17*k*sin(PI*sideStep);
+       s.position.addScaledVector(lateralAxis,k*(.146-.041*turnIn-.074*pass*(1-turnIn)));
+       s.position.x-=.159*k*stride;
+       s.position.z-=side*(shared?.075*turnIn+.265*sit-.054*yieldSeat:.145*turnIn+.45*sit)+.17*k*sin(PI*sideStep);
        s.rotation.set(.125*sin(PI*step),facing,0,'YXZ');
        if(board.parent!==skeleton)skeleton.add(board);
        const angle=lift*PI*.5;
        board.rotation.set(angle,PI*.5,0,'YXZ');
-       board.position.set(2.68-.19*lift-1.214*reach,
+       const rack=shared?((column%2)-.5)*.116:0;
+       const rackZ=side*(.28+car.doors[1].position.z+(shared?(column<2?-.104:.104):0));
+       board.position.set(2.68-.19*lift+(-1.214+rack)*reach,
           -3.744+.924*sin(angle)+.354*reach-.297*slot,
-          .91-k*lerp(.146,.073,lift)+(.28+opening-.91)*slot);
+          lerp(hip.z,rackZ,slot)-k*lerp(.146,shared?.05:.073,lift));
+       if(exiting&&t<2.3){
+         board.position.lerp(s.position,1-smooth(1.02,2.3,t));
+         board.rotation.y=facing;
+       }
      }
      l.ankle.set(0,.16,.012).applyQuaternion(s.quaternion).add(s.position);
      l.hip.copy(hip).addScaledVector(lateralAxis,k*(kit.fitted?hipJoint:.105));
@@ -8887,12 +8964,11 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
    for(const arm of arms){
      const {k,shoulder,palm}=arm;
      shoulder.set((kit.fitted?.183:.213)*k,.45*stature,0).applyQuaternion(trunk.quaternion).add(hip);
-     palm.set(k*.264,-.397,-.224-.12*k*stride).applyAxisAngle(UP,facing).add(shoulder);
+     palm.set(k*(shared?-.075:.264),-.397,-.224-(shared?.055:.12)*k*stride).applyAxisAngle(UP,facing).add(shoulder);
      if(chair){
-       const grab=smooth(2.08,2.76,t)-smooth(3.65,4.29,t);
-       const handle=local.set(hip.x+.138*k,-.104,-.59).applyAxisAngle(axisX,car.bar.rotation.x).add(car.bar.position);
-       palm.lerp(handle,grab);
-       palm.lerp(local.set(hip.x+k*.143,-2.377+.012*k,-.38-.039*k),smooth(3.9,4.58,t));
+       // Keep both hands inside the rail as it passes the helmet and knees.
+       palm.lerp(local.set(hip.x+k*.133,-2.434+.012*k,-.331-.022*k),sit);
+       palm.lerp(local.set(hip.x+k*.145,-2.326,-.461),smooth(.88,1,lower));
      }else{
        const grab=smooth(1.09,1.94,t)-smooth(4.97,5.4,t);
        const plank=legs[k>0?1:0].ski.board;
@@ -8901,16 +8977,18 @@ function makeSkier(skier=prefs.skier,look=looks[skier],remote=false){
        // Lift the grips as the poles clear the sill. Lay the tips diagonally
        // across the footwell, clear of the bench and the closing door.
        palm.y+=.135*sin(PI*turnIn);
-       palm.lerp(local.set(hip.x+k*.152,-2.924,.106),sit);
+       palm.lerp(local.set(hip.x+side*k*(.152-.054*yieldSeat),shared?-2.66+.17*yieldSeat:-2.924,side*(shared?.24+.21*yieldSeat:.106)),sit);
      }
      temp.subVectors(palm,shoulder);
      if(temp.length()>.61)palm.copy(shoulder).add(temp.setLength(.61));
      arm.hand.position.copy(palm);arm.hand.rotation.set(-.21,facing,.091*k,'YXZ');
-     hinge(palm,shoulder,arm.elbow,.296,.323,local.set(k*.47,-1,.78).applyAxisAngle(UP,facing));
+     const elbowSpread=shared?(chair?-.255:.055-.30*max(pass,yieldSeat)):.47;
+     hinge(palm,shoulder,arm.elbow,.296,.323,local.set(k*elbowSpread,-1,.78).applyAxisAngle(UP,facing));
      bone(arm.upper,arm.elbow,shoulder,.323,lateralAxis);bone(arm.lower,palm,arm.elbow,.296,lateralAxis);
      arm.rod.scale.y=1;arm.rod.position.copy(palm);
-     // Bring both pole tips across the lap before the seat reaches the skier.
-     if(chair)arm.rod.rotation.set(-.76-(.755+.012*k)*smooth(.28,1.62,t),-1.62*smooth(.14,1.26,t),0,'YXZ');
+     // In a full carrier keep the poles by their owner's boots.
+     if(chair)arm.rod.rotation.set(lerp(-.76,-.17,sit),facing,.046*k,'YXZ');
+     else if(shared)arm.rod.rotation.set(lerp(-.75-.8*bend,-.31,turnIn),facing,0,'YXZ');
      else arm.rod.rotation.set(-.75-.8*bend+1.25*turnIn+.265*sit,facing+.997*turnIn,0,'YXZ');
    }
    root.updateMatrixWorld(true);
@@ -9626,6 +9704,18 @@ function ropePath(l){
  // Slow through the station then reaccelerate on exit (detachable grip).
  let count=round(loop/spec.gap),clocks=[];
  const stops=towers.filter(p=>p.stop);
+ for(const stop of stops){
+   const q=pose(stop.s),level=q.y-(spec.seats?3.275:3.75),dx=sin(q.yaw),dz=-cos(q.yaw);
+   // Rendering and snow walking sample the same deck and curved exit ramp.
+   stop.deck={x:q.x,y:level,z:q.z,yaw:q.yaw,dx,dz,
+     // Fan out beside the centre column. A through chair needs an
+     // additional clear lane along the middle station's outgoing rail.
+     offset:spec.seats&&stop.i?(stop.end?.58:4.4):0,
+     height(x,z){
+       const d=(x-q.x)*dx+(z-q.z)*dz;
+       return lerp(level+.012,H(x,z),smooth(4,10,d));
+     }};
+ }
  let travel=0;
  for(let s=0;s<=Math.ceil(loop);s++){
    let d=min(s,loop+1-s,abs(s-len),abs(s-len-arc));
@@ -9803,8 +9893,8 @@ function makeLiftStation(p,line){
  const bays=2*round(d/2.84);
  let a=l.id==='8',b=l.id==='9';
  const width=w+2.08,top=a?3.67:3.07,signMap=stationNameTexture(line,p);
- if(p!==line.stops.at(-1)){
-   const q=line.pose(p.s+.01),floor=q.y-(spec.seats?3.275:3.75);
+ {
+   const q=p.deck,floor=q.y;
    const center=spec.seats?0:2.77,size=spec.seats?2*w-1.45:3.47;
    const deck=region(q.x,q.z,q.yaw,floor),walk=group(deck,center,0,-1.2);
    const surface=put(walk,new T.PlaneGeometry(size-.075,5.6),stationFloor,0,.003,0,false,true);
@@ -9830,6 +9920,24 @@ function makeLiftStation(p,line){
      }
    }else{
      for(let j=-11;j<=11;j++)box(walk,0xe8b742,-size*.5+.19,.008,j*.229,.178,.01,.082).rotation.y=.56;
+   }
+   if(p.i){
+     // The snow run-out continues beyond the end of the rubber platform.
+     const exit=new Batch();
+     const n=12,m=6;
+     for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
+       const d=4+6*j/n;
+       const u=center+(size+q.offset*.4)*(i/m-.5)+q.offset*(d-2.18)/9.32;
+       const X=q.x-u*q.dz+d*q.dx,Z=q.z+u*q.dx+d*q.dz;
+       const y=q.height(X,Z)-floor-.018;
+       exit.v.push(u,y,-d);exit.n.push(0,1,0);
+       const edge=i===0||i===m;
+       exit.c.push(edge?.57:.85,edge?.69:.915,edge?.76:.98);
+       const a=j*(m+1)+i;
+       if(j<n&&i<m)exit.i.push(a,a+1,a+m+1,a+1,a+m+2,a+m+1);
+     }
+     const snow=exit.geo();snow.computeVertexNormals();
+     put(deck,snow,vertexMaterial);
    }
    // A sloping approach ties the threshold into the local snow elevation.
    const cx=spec.seats?0:center,cz=1.62,run=spec.seats?4.5:2.6;
@@ -10423,15 +10531,15 @@ function gondola(near,occupied=false,car=null){
  return [m,glass];
 }
 // A single curved polycarbonate shell with rounded ends, plus tubular edging.
-function visor(m,glass,w,near,occupied){
+const pivotY=-2.15,pivotZ=.22;
+function visor(m,glass,w,near){
  const n=near?23:7;
- const u0=near?(occupied?-.697:-1.68):-.92;
- const u1=near?(occupied?1.963:1.444):1.95;
+ const u0=-1.819,u1=.62;
  const outline=near?[-1,-.986,-.958,-.917,-.71,-.37,0,.37,.71,.917,.958,.986,1]:[-1,-.91,0,.91,1];
  const v=[],ix=[],N=outline.length;
  function at(a,k){
   const f=abs(k),d=1-.16*smooth(.91,1,f)-.021*k*k;
-  return v3(k*(w+.086),.875*cos(a)*d-2.153,.825*sin(a)*d+.026);
+  return v3(k*(w+.086),.985*cos(a)*d+pivotY,.988*sin(a)*d+pivotZ);
  }
  for(let j=0;j<=n;j++){
    const a=lerp(u0,u1,j/n);
@@ -10448,7 +10556,7 @@ function visor(m,glass,w,near,occupied){
    // The tint continues down to each hinge. Duplicate this rim to keep the
    // flat side independent of the rolled front panel for reflections.
    const first=v.length/3;
-   v.push(k*(w+.054),-2.32,.05);
+   v.push(k*(w+.054),pivotY,pivotZ);
    for(let j=0;j<=n;j++){
      const p=at(lerp(u0,u1,j/n),k);
      v.push(p.x,p.y,p.z);
@@ -10459,7 +10567,7 @@ function visor(m,glass,w,near,occupied){
  f.setAttribute('position',new T.Float32BufferAttribute(v,3));f.setIndex(ix);f.computeVertexNormals();
  put(glass,f,0x142c3a);
  if(near)for(let k of [-1,1]){
-    const pivot=v3(k*(w+.054),-2.32,.05);
+    const pivot=v3(k*(w+.054),pivotY,pivotZ);
     pole(m,gripDark,pivot,at(u0,k),.027,6);
     pole(m,gripDark,pivot,at(u1,k),.029,6);
     tube(m,gripDark,pivot.x,pivot.y,pivot.z,.098,.087,12).rotation.z=PI/2;
@@ -10532,7 +10640,7 @@ function seatedGuest(m,x,id){
 }
 function chair(spec,near,occupied=false,car=null){
  const m=group(null),glass=group(null),w=spec.seats*.2475;
- const rail=car?group(null):m;
+ const rail=near?group(null):m,cover=near?group(null):m;
  const seat=0x171d24,bar=0x323944,trim=spec.make==='Bartholet'?0x23cb45:spec.color;
  grip(m,near,true);
  for(let k of [-1,1]){
@@ -10540,8 +10648,10 @@ function chair(spec,near,occupied=false,car=null){
   pole(m,gripMetal,v3(k*(w+.132),-1.291,.029),v3(k*(w+.142),-2.328,.032),.06,8);
   pole(m,bar,v3(k*(w+.11),-2.32,.032),v3(k*w,-2.881,.32),.052,7);
   if(near){
-    pole(rail,bar,v3(k*w,-2.373,.04),v3(k*w,-2.489,-.552),.036);
-    box(rail,bar,k*w,-2.482,-.543,.092,.12,.12);
+    pole(m,bar,v3(k*(w+.14),-2.308,.032),v3(k*(w+.14),pivotY,pivotZ),.052);
+    tube(m,gripMetal,k*(w+.072),pivotY,pivotZ,.059,.177,10).rotation.z=PI/2;
+    pole(rail,bar,v3(k*w,pivotY,pivotZ),v3(k*w,-2.405,-.567),.036);
+    box(rail,bar,k*w,-2.405,-.56,.092,.114,.112);
     box(m,gripMetal,k*(w+.123),-1.965,.033,.107,.165,.13);
     pole(m,gripDark,v3(k*(w-.017),-1.266,.029),v3(k*(w+.13),-1.291,.029),.071);
     pole(m,gripDark,v3(k*(w+.132),-1.29,.029),v3(k*(w+.132),-1.434,.029),.072);
@@ -10552,7 +10662,7 @@ function chair(spec,near,occupied=false,car=null){
     beam(m,gripDark,v3(k*w,-2.86,.351),v3(k*w,-2.883,-.31),.087,.081);
     box(m,trim,k*w,-2.841,-.122,.098,.063,.425);
     box(m,0xf6a72c,k*(w-.145),-2.874,.452,.186,.052,.019);
-    tube(rail,gripDark,k*(w-.154),-2.477,-.55,.057,.284,10).rotation.z=PI/2;
+    tube(rail,gripDark,k*(w-.154),-2.405,-.57,.057,.284,10).rotation.z=PI/2;
   }
  }
  box(m,bar,0,-2.886,.351,2*w+.116,.142,.19);
@@ -10562,20 +10672,20 @@ function chair(spec,near,occupied=false,car=null){
      let f=j*.495-w+.2475,c=j%2?0x172332:trim;
      cushion(m,f,c,trim,seat,car);
      if(j%2===0){
-      pole(rail,gripMetal,v3(f+.247,-2.477,-.553),v3(f+.247,-3.309,-.529),.024,6);
+      pole(rail,gripMetal,v3(f+.247,-2.405,-.57),v3(f+.247,-3.309,-.55),.024,6);
       if(car){
         for(let k of [-1,1]){
-          const hinge=group(car.bar,f+.247,-3.31+2.373,-.55-.04);
-          box(hinge,gripDark,.211*k,0,0,.421,.047,.1);
-          box(hinge,0x989fa6,.211*k,.022,0,.391,.007,.077);
+          const hinge=group(car.bar,f+.247+.029*k,-3.31-pivotY,-.55-pivotZ);
+          box(hinge,gripDark,.196*k,0,0,.392,.047,.056);
+          box(hinge,0x989fa6,.196*k,.022,0,.364,.007,.044);
           car.rests.push(hinge);
         }
-      }else box(m,gripDark,f+.247,-3.31,-.55,.833,.047,.071);
-      box(rail,0xda4426,f+.247,-2.526,-.556,.054,.144,.053);
+      }else box(rail,gripDark,f+.247,-3.31,-.55,.833,.047,.071);
+      box(rail,0xda4426,f+.247,-2.458,-.57,.054,.144,.053);
      }
      if(occupied&&(j===1||j===spec.seats-2||spec.seats>4&&j===3))seatedGuest(m,f,j);
    }
-   pole(rail,bar,v3(-w,-2.477,-.55),v3(w,-2.477,-.55),.041,10);
+   pole(rail,bar,v3(-w,-2.405,-.57),v3(w,-2.405,-.57),.041,10);
    pole(m,gripMetal,v3(-w,-2.924,-.222),v3(w,-2.924,-.222),.032,8);
    for(let i=1;i<spec.seats;i++){
      const x=.495*i-w;
@@ -10584,11 +10694,14 @@ function chair(spec,near,occupied=false,car=null){
    }
    box(m,gripDark,0,-1.036,.012,.425,.13,.159);
    tube(m,gripMetal,0,-1.036,-.089,.06,.074,6).rotation.x=PI/2;
-   if(car)bake(rail,car.bar,carrierFinish).position.set(0,2.373,-.04);
    for(let k of [-1,1])pole(m,gripMetal,v3(.034*k,-1.046,.022),v3(k*(w+.067),-1.298,.025),.042,7);
  }else box(m,trim,0,-2.326,.318,w*2,.872,.198);
- visor(m,glass,w,near,occupied);
- return [m,glass];
+ visor(cover,glass,w,near);
+ if(car){
+   bake(rail,car.bar,carrierFinish).position.set(0,-pivotY,-pivotZ);
+   bake(cover,car.cover,carrierFinish).position.set(0,-pivotY,-pivotZ);
+ }
+ return [m,glass,rail,cover];
 }
 
 function carrierLabel(){
@@ -10605,6 +10718,21 @@ function carrierLabel(){
   f.translate(0,-3.345,i*.99);pieces.push(f);
  }
  return [T.mergeGeometries(pieces),material];
+}
+// Station clearance follows distance, including both sides of a middle stop.
+// Lift the bubble before the bar, and reverse that order after departure.
+function chairClosure(line,s){
+ if(s>=line.len)return 0;
+ let closed=1;
+ for(const stop of line.stops){
+   const d=s-stop.s;
+   closed=min(closed,d>=0?smooth(4.65,12.7,d):smooth(12,28,-d));
+ }
+ return closed;
+}
+function setChairGuards(bar,cover,closed){
+ bar.rotation.x=2.08*(1-smooth(.045,.71,closed));
+ cover.rotation.x=2.10*(1-smooth(.245,.96,closed));
 }
 function movingBatch(name,spec,near,occupied=false){
  const g=spec.seats?chair(spec,near,occupied):gondola(near,occupied);
@@ -10624,14 +10752,30 @@ function movingBatch(name,spec,near,occupied=false){
    };
  }else if(spec.seats)gloss.side=T.DoubleSide;
  let chunks=[[new Batch().absorb(g[0]).geo(),near?carrierFinish:vertexMaterial],[new Batch().absorb(g[1]).geo(),gloss]];
- if(!spec.seats&&near)chunks.push(carrierLabel());
+ // Nearby fleet chairs use the same hinges as the occupied vehicle.
+ const hinged=near&&spec.seats,bar=hinged&&group(null,0,pivotY,pivotZ),cover=hinged&&group(null,0,pivotY,pivotZ);
+ if(hinged){
+   chunks.push(...g.slice(2).map(part=>[new Batch().absorb(part).geo(),carrierFinish]));
+   for(const [geo] of chunks.slice(1))geo.translate(0,-pivotY,-pivotZ);
+ }else if(near)chunks.push(carrierLabel());
  const items=chunks.map(([geo,mat])=>{
   const inst=new T.InstancedMesh(geo,mat,158);
   inst.count=0;inst.frustumCulled=false;inst.castShadow=near&&!mat.transparent;inst.receiveShadow=near;
   inst.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(inst);return inst;
  });
  let n=0;
- const b={glass:gloss,reset(){n=0},add(obj){if(n<158){for(let m of items)m.setMatrixAt(n,obj.matrix);n++}},
+ const transform=new T.Matrix4();
+ const b={glass:gloss,reset(){n=0},add(obj,closed){
+   if(n>=158)return;
+   if(hinged){
+     setChairGuards(bar,cover,closed);bar.updateMatrix();cover.updateMatrix();
+     items[0].setMatrixAt(n,obj.matrix);
+     transform.multiplyMatrices(obj.matrix,cover.matrix);
+     items[1].setMatrixAt(n,transform);items[3].setMatrixAt(n,transform);
+     items[2].setMatrixAt(n,transform.multiplyMatrices(obj.matrix,bar.matrix));
+   }else for(let m of items)m.setMatrixAt(n,obj.matrix);
+   n++;
+ },
  finish(){for(let m of items){m.count=n;m.visible=n>0;if(n){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,n*16);m.instanceMatrix.needsUpdate=true}}}};
  carriers[name]=b;
  return b;
@@ -10660,6 +10804,62 @@ function conveyor(l){
  }
  addStatic(g,462,80);
 }
+// The chair cushions are on one rail. The gondola has two facing benches
+// with four cushions each, arranged from the far wall towards the door.
+function liftSeat(line,index){
+ const n=line.spec.seats,column=n?index:floor(index/2);
+ return {index,column,x:n?((n-1)*.5-index)*.495:(column-1.5)*.437,side:!n&&index%2?-1:1};
+}
+function leavingAtStop(trip,seat=trip.seat){
+ return trip.line.stops[trip.stop].end||!!(trip.drop&(1<<seat.index));
+}
+function boardingTime(trip,seat=trip.seat){
+ // Retrace this seat's steps to the deck. Through passengers stay seated.
+ let t=trip.boarding;
+ const exiting=trip.dwell>=0&&leavingAtStop(trip,seat);
+ if(exiting){
+   if(trip.line.spec.seats)return 2.18*(1-clamp(trip.dwell/trip.line.exitTime));
+   t=trip.duration*(1-clamp(trip.dwell/trip.line.exitTime));
+ }
+ // Enter in pairs, leave the narrow aisle single file. The door runs
+ // on the carrier clock, independent of any individual seat.
+ if(!trip.seats||trip.line.spec.seats)return t;
+ const stagger=exiting?.48:.74,scale=trip.duration/(trip.duration-(exiting?7:3)*stagger);
+ // The near pair waits outside until the last pair clears the racks.
+ // Turn the two files into parallel lanes together, without cutting across.
+ const floorTime=exiting?min(2.28,t*scale):0;
+ return clamp((t-(exiting?seat.index:seat.column)*stagger)*scale,floorTime,trip.duration);
+}
+function poseCarrier(trip){
+ const {line,pos:a,boarding:t}=trip,base=line.car;
+ if(!trip.car){
+   // One articulated vehicle per occupied departure, including observers
+   // looking up from the slope. Clones share the line's geometry and materials.
+   const car=trip.car=base.clone();
+   if(line.spec.seats){
+     car.bar=car.children[base.children.indexOf(base.bar)];
+     car.cover=car.children[base.children.indexOf(base.cover)];
+     car.rests=base.rests.map(rest=>car.bar.children[base.bar.children.indexOf(rest)]);
+   }else car.doors=base.doors.map(door=>car.children[base.children.indexOf(door)]);
+   scene.add(car);
+ }
+ const remaining=line.stops[trip.stop].s-trip.s;
+ const car=trip.car,rock=t>=trip.duration?smooth(0,8,trip.s-line.stops[trip.stop-1].s)*smooth(0,12,remaining):0;
+ car.visible=true;car.position.set(a.x,a.y,a.z);
+ car.rotation.set(.016*rock*sin(elapsed*1.29),-a.yaw,.022*rock*sin(1.78*elapsed),'YXZ');
+ if(line.spec.seats){
+   const closed=car.closed=chairClosure(line,trip.s);
+   setChairGuards(car.bar,car.cover,closed);
+   // Tuck each half of the footrest forward, alongside the centre post.
+   // It swings out below the extended skis only once the rail is down.
+   for(let i=0;i<car.rests.length;i++)car.rests[i].rotation.y=(i%2?1:-1)*PI*.5*(1-smooth(.72,.88,closed));
+ }else{
+   const closeAt=trip.drop||line.stops[trip.stop].end?line.exitTime:.65;
+   const dock=(1-smooth(.2,3.4,remaining))*(1-smooth(closeAt,closeAt+1,trip.dwell));
+   const opening=.655*max(dock,smooth(0,1.3,t)-smooth(7.37,8.24,t));
+   for(let i=0;i<2;i++)car.doors[i].position.z=(i?1:-1)*opening;
+ }
+}
 function makeLifts(){
  const mount=new T.Object3D();
  for(let l of lifts){
@@ -10667,12 +10867,13 @@ function makeLifts(){
    makeCableway(path);
    const {spec}=path;
    path.boardTime=spec.seats?4.92:8.45;
+   path.exitTime=spec.seats?1.68:6.2;
    path.close=movingBatch(l.id,spec,true);
    path.occupied=movingBatch(l.id+'b',spec,true,true);
    path.far=movingBatch(l.id+'f',spec,false);
-   // Only the carrier occupied by the player needs articulated parts.
+   // Detailed solo vehicle and template for occupied LAN vehicles.
    const car=path.car=group();car.pads=[];car.visible=false;car.glass=path.close.glass;
-   if(spec.seats){car.bar=group(car,0,-2.373,.04);car.rests=[]}
+   if(spec.seats){car.bar=group(car,0,pivotY,pivotZ);car.cover=group(car,0,pivotY,pivotZ);car.rests=[]}
    else{
      // Separate glazing for the ride. The exterior reflects the mountains,
      // the thinner inner reflection preserves the view up the line.
@@ -10701,23 +10902,37 @@ function makeLifts(){
      };
    }
    const [body,glass]=spec.seats?chair(spec,true,false,car):gondola(true,false,car);
-   bake(body,car,carrierFinish);bake(glass,car,car.glass,false);
+   bake(body,car,carrierFinish);
+   if(spec.seats)bake(glass,car.cover,car.glass,false).position.set(0,-pivotY,-pivotZ);
+   else bake(glass,car,car.glass,false);
    put(car,T.mergeGeometries(car.pads),seatLeather);car.pads.length=0;
    if(!spec.seats)put(car,...carrierLabel());
  }
  for(let l of source.lifts.slice(4))conveyor(l);
- const lines=Object.values(ropeLines),sets=Object.values(carriers);
+ const lines=Object.values(ropeLines),sets=Object.values(carriers),trips=[];
  updates.push(dt=>{
    for(let pool of sets)pool.reset();
-   const pos=camera.position;
-   for(let L of lines){
+   const pos=camera.position,walking=!ride&&rider.approach;
+   for(const L of lines){
      const step=L.travel/L.count;
-     L.car.visible=ride?.line===L;
+     trips.length=0;
+     if(room)for(const t of room.trips)if(t.line===L&&!t.queued)trips.push(t);
+     L.car.visible=ride?.line===L&&ride.car===L.car&&avatar.root.visible;
+     for(const trip of trips)if(trip!==ride){
+       if(!review&&room.inside&&pos.distanceToSquared(trip.pos)<230**2&&
+          !(L.car.visible&&abs(trip.s-ride.s)<6))poseCarrier(trip);
+       else if(trip.car)trip.car.visible=false;
+     }
      if(L.car.visible)L.phase=ride.t;
+     else if(trips.length)L.phase=trips[0].t;
      else L.phase=(L.phase+dt)%L.travel;
      for(let j=0;j<L.count;j++){
        if(!j&&L.car.visible)continue;
-       const s=L.distanceAt(L.phase+j*step),a=L.pose(s);
+       const s=L.distanceAt(L.phase+j*step);
+       if(walking?.ramp&&walking.id===L.l.id&&abs(s-walking.exit.s)<12)continue;
+       // Reserve the space around occupied vehicles, including the station turn.
+       if(trips.length&&trips.some(t=>min(abs(s-t.s),L.loop-abs(s-t.s))<6))continue;
+       const a=L.pose(s);
        const dist2=sqr(pos.x-a.x)+sqr(pos.z-a.z);
        if(dist2>1350*1350)continue;
        let occupied=s<L.len&&j%5!==2&&prefs.traffic;
@@ -10725,7 +10940,7 @@ function makeLifts(){
        mount.position.set(a.x,a.y,a.z);
        mount.rotation.set(.016*sin(elapsed*1.29+j*3),-a.yaw,.022*sin(1.78*elapsed+7.24*j),'YXZ');
        mount.updateMatrix();
-       pool.add(mount);
+       pool.add(mount,L.spec.seats&&pool!==L.far?chairClosure(L,s):1);
      }
    }
    for(let c of sets)c.finish();
@@ -12386,8 +12601,10 @@ function atlasDetails(){
    action='乘坐索道';
    data=[['资料长度',spec.length+' m'],['模拟高差',round(stops.at(-1).base-stops[0].base)+' m'],['运行速度',spec.speed+' m/s'],['站点数',stops.length]];
    meta=profileSVG(towers.map(e=>e.base));
-   reference='沿模拟缆绳 '+formatLen(L.len)+'，全程约 '+(L.clockAt(L.len)/60).toFixed(1)+' 分钟，途中可加速或直达。';
-   if(!ride&&rider.state==='walk'){
+   reference='沿模拟缆绳 '+formatLen(L.len)+'，全程约 '+(L.clockAt(L.len)/60).toFixed(1)+' 分钟。'+
+     (room?.inside?'同时上车可共乘，满座后自动等下一辆。同车调速同步，直达只让自己先到站。':'途中可加速或直达。');
+   if(stops.length>2)reference+=' 默认原座前往上站，想在中站下车请提前点「中站下车」。';
+   if(!ride&&rider.state==='walk'&&!rider.approach.exit){
      const a=rider.approach;
      disabled=id!==a.id&&id!==a.other;
      action=disabled?'请先到达该雪区':a.id===id&&a.ready?'从下站乘坐':'步行到下站';
@@ -12458,7 +12675,7 @@ function atlasAction(kind){
  if(kind==='confirm'){
    let {tab,id,start}=m;
    if(tab==='lift'){
-     if(!ride&&rider.state==='walk'){
+     if(!ride&&rider.state==='walk'&&!rider.approach.exit){
        const a=rider.approach;
        if(id===a.id&&a.ready)boardLift(id);
        else if(id===a.id){closeScreens();a.auto=true}
@@ -12971,7 +13188,7 @@ function validPose(p){
 }
 function removePlayer(id){
  const p=players.get(id);if(!p)return;
- p.model?.dispose();p.car?.removeFromParent();p.tag.remove();players.delete(id);
+ p.model?.dispose();p.tag.remove();players.delete(id);
  atlasState.dirty=true;lastMapTick=-1;
 }
 function receivePose(id,pose){
@@ -12983,11 +13200,27 @@ function receivePose(id,pose){
    p={r:new Rider(byId[pose.track]),tag,frames:[],mark:v3()};players.set(id,p);
  }
  const now=performance.now(),q=p.frames,last=q.at(-1);
- const here=v3().copy(pose.position);
- if(last&&(now-last.t>320||here.distanceToSquared(last.position)>12**2||last.lift?.[0]!==pose.lift?.[0]||
-    pose.state==='ready'&&last.state!=='ready'))q.length=0;
- q.push({...pose,t:now});
- if(q.length>6)q.shift();
+ // Network arrival intervals include Wi-Fi jitter and time spent relaying
+ // through the host. Preserve the intervals of the skier's physics clock.
+ const moving=!pose.lift&&!pose.paused&&(pose.state==='ski'||pose.state==='fall');
+ let t=now;
+ if(last){
+   const step=(pose.time-last.time)*1000;
+   if(now-p.seen>320||p.mark.copy(pose.position).distanceToSquared(last.position)>12**2||
+      last.lift?.[0]!==pose.lift?.[0]||pose.state==='ready'&&last.state!=='ready'||
+      moving&&last.moving&&(step<0||step>320))q.length=0;
+   else if(moving&&last.moving){
+     // Correct slow clock drift without replaying the delay of each packet.
+     if(!step){q.pop();t=last.t}
+     else{
+       const expected=last.t+step;
+       t=expected+clamp((now-expected)*.035,-1,1);
+       if(abs(now-t)>180){q.length=0;t=now}
+     }
+   }else t=max(now,last.t+1);
+ }
+ q.push({...pose,t,moving});
+ if(q.length>10)q.shift();
  p.latest=pose;p.seen=now;p.color=pose.look[9]?bikiniStyles[pose.look[11]][1]:gearColor(pose.skier,0,pose.look[0]);
 }
 // The projected sector is 90 degrees wide and follows the skier, never
@@ -13015,6 +13248,8 @@ function spreadStart(){
 function closeRoom(message=''){
  const old=room;if(!old)return;
  room=null;clearInterval(old.tick);clearTimeout(old.timeout);
+ for(const trip of old.trips)trip.car?.removeFromParent();
+ if(ride?.seats)ride={...ride,car:ride.line.car,id:0,seats:null,queued:false};
  $('raceHUD').hidden=$('countdown').hidden=true;
  old.control?.close();
  if(!old.active)old.join?.close();
@@ -13055,18 +13290,133 @@ function enterRoom(){
  }
  const name=cleanName($('roomName').value),host=lan.content==='host';
  if(!name){msg.textContent='请输入昵称';$('roomName').focus();return}
- const session=room={host,active:false,inside:false,aim:-1,spent:false,links:new Map(),pending:new Map(),address:lanHosts[0]};
+ const session=room={host,active:false,inside:false,aim:-1,spent:false,links:new Map(),pending:new Map(),trips:[],address:lanHosts[0]};
  msg.textContent='正在连接局域网…';
  for(const b of $('modal').querySelectorAll('.dialogBody button,.dialogBody input'))b.disabled=true;
  const fail=text=>{if(room===session)closeRoom(text)};
  session.timeout=setTimeout(()=>fail('房主没有响应，请确认房主网页和局域网启动器都在运行。'),12000);
- function write(c,message){
+ function write(c,message,encoded){
    if(c.readyState!==WebSocket.OPEN||message.type==='pose'&&c.bufferedAmount>65536)return;
-   c.send(JSON.stringify(message));
+   c.send(encoded??JSON.stringify(message));
  }
  function send(message,except){
-   for(const [id,c] of session.links)if(id!==except)write(c,message);
+   const encoded=JSON.stringify(message);
+   for(const [id,c] of session.links)if(id!==except)write(c,message,encoded);
  }
+ // The host assigns seats. Replicate vehicle state on changes, then run the
+ // same cable motion locally between messages, independently of each camera.
+ let departure=0,liftClock=performance.now();
+ session.advanceTrips=now=>{
+   const dt=max(0,now-liftClock)*.001;liftClock=now;
+   const trips=session.trips;
+   let changed=false;
+   trips.sort((a,b)=>b.s-a.s||a.id-b.id);
+   for(const trip of trips){
+     let limit=Infinity;
+     for(const other of trips){
+       if(other===trip||other.line!==trip.line||other.done||other.queued)continue;
+       if(trip.queued&&abs(other.s-trip.s)<6){limit=-1;break}
+       if(other.s>trip.s)limit=min(limit,other.s-6);
+     }
+     if(advanceLift(trip.queued?min(dt,.034):dt,trip,limit))changed=true;
+   }
+   if(changed&&host){
+     for(let i=trips.length-1;i>=0;i--)if(trips[i].done){
+       trips[i].car?.removeFromParent();trips.splice(i,1);
+     }
+     shareTrips();
+   }
+ };
+ function shareTrips(c){
+   const data={type:'trips',trips:session.trips.map(t=>({id:t.id,line:t.line.l.id,stop:t.stop,
+     seats:t.seats,s:t.s,boarding:t.boarding,rate:t.rate,queued:t.queued,drop:t.drop,dwell:t.dwell,clearance:t.clearance}))};
+   if(c)write(c,data);else send(data);
+ }
+ function takeSeat(){
+   const mine=session.trips.find(t=>t.seats.includes(session.slot));
+   if(!mine||!session.inside)return;
+   if(session.boarding?.line===mine.line.l.id&&session.boarding.stop===mine.stop){
+     session.boarding=null;
+     boardLift(mine.line.l.id,mine.stop-1,mine);
+   }else if(ride===mine)syncHUD();
+ }
+ function receiveTrips(list){
+   if(!Array.isArray(list)||list.length>roomSize)return;
+   const ids=new Set(),passengers=new Set();
+   for(const t of list){
+     if(!t||!Number.isSafeInteger(t.id)||t.id<=0||ids.has(t.id)||typeof t.line!=='string'||!Object.hasOwn(ropeLines,t.line))return;
+     const line=ropeLines[t.line],previous=session.trips.find(v=>v.id===t.id);
+     if(previous&&(previous.line!==line||t.stop<previous.stop||t.stop>previous.stop+1))return;
+     if(!Number.isInteger(t.stop)||t.stop<1||t.stop>=line.stops.length||
+        !Number.isFinite(t.s)||t.s<line.stops[t.stop-1].s||t.s>line.stops[t.stop].s||
+        !Number.isFinite(t.boarding)||t.boarding<0||t.boarding>line.boardTime||![1,2,4,12].includes(t.rate)||
+        typeof t.queued!=='boolean'||!Array.isArray(t.seats)||t.seats.length!==(line.spec.seats||8)||
+        !Number.isFinite(t.dwell)||t.dwell< -1||t.dwell>line.exitTime+1||
+        !Number.isFinite(t.clearance)||t.clearance<0||t.clearance>4||
+        !Number.isInteger(t.drop)||t.drop<0||t.drop>=1<<t.seats.length)return;
+     ids.add(t.id);
+     for(const id of t.seats)if(id!==-1){
+       if(!Number.isInteger(id)||id<0||id>=roomSize||passengers.has(id))return;
+       passengers.add(id);
+     }
+   }
+   // A stop is committed by the host. Keep a passenger's previous stop and
+   // seat for the walk out, even if the same vehicle carries on uphill.
+   if(ride?.seats&&!session.boarding&&!passengers.has(session.slot))ride={...ride,landed:true};
+   for(const old of session.trips)if(!ids.has(old.id))old.car?.removeFromParent();
+   session.trips=list.map(t=>{
+     const line=ropeLines[t.line],old=session.trips.find(v=>v.id===t.id);
+     const trip=old||liftDeparture(line,t.stop-1,t.id);
+     Object.assign(trip,{stop:t.stop,seats:t.seats,boarding:t.boarding,s:t.s,t:line.clockAt(t.s),pos:line.pose(t.s),
+       queued:t.queued,drop:t.drop,dwell:t.dwell,clearance:t.clearance,rate:t.rate});
+     return trip;
+   });
+   liftClock=performance.now();takeSeat();
+ }
+ session.lift=(cmd,key,value,id=session.slot)=>{
+   if(id===session.slot){
+     if(cmd==='board')session.boarding={line:key,stop:value+1};
+     if(cmd==='leave')session.boarding=null;
+   }
+   if(!host){send({type:'lift',cmd,key,value,heat:session.match?.id});return}
+   session.advanceTrips(performance.now());
+   const trips=session.trips,prev=trips.find(t=>t.seats.includes(id));
+   if(cmd==='leave'&&!prev)return;
+   if(cmd==='drop'){
+     if(!prev||prev.id!==key||prev.dwell>=0||prev.line.stops[prev.stop].end||typeof value!=='boolean')return;
+     const flag=1<<prev.seats.indexOf(id);
+     prev.drop=value?prev.drop|flag:prev.drop&~flag;
+   }else if(cmd==='rate'){
+     if(!prev||prev.id!==key||prev.dwell>=0||prev.queued||
+        !(prev.boarding<prev.duration?[1,2]:[1,4,12]).includes(value))return;
+     prev.rate=value;
+   }else{
+     let line;
+     if(cmd==='board'){
+       if(session.match?.phase!=='free'||!session.match.rows.some(r=>r.id===id&&r.entered&&!r.out)||
+          typeof key!=='string'||!Object.hasOwn(ropeLines,key))return;
+       line=ropeLines[key];
+       if(!Number.isInteger(value)||value<0||value>=line.stops.length-1)return;
+     }else if(cmd!=='leave')return;
+     if(prev){
+       const index=prev.seats.indexOf(id);
+       prev.drop&=~(1<<index);prev.seats[index]=-1;
+       if(prev.seats.every(slot=>slot===-1)){
+         prev.car?.removeFromParent();trips.splice(trips.indexOf(prev),1);
+       }
+     }
+     if(line){
+       let next=trips.find(t=>t.line===line&&t.stop===value+1&&t.boarding<t.duration&&t.seats.includes(-1));
+       if(!next){
+         next=liftDeparture(line,value,++departure);
+         next.queued=trips.some(t=>t.line===line&&abs(next.s-t.s)<6);
+         trips.push(next);
+       }
+       next.seats[next.seats.indexOf(-1)]=id;
+     }
+   }
+   shareTrips();takeSeat();
+ };
  // The host reserves the proposed jacket and trousers while a newcomer is
  // fitting their character. Never reroll on save, respawn, or a later edit.
  function starter(){
@@ -13140,7 +13490,7 @@ function enterRoom(){
      const row=m.rows.find(r=>r.id===id);
      if(!row?.entered||row.out||row.time!==null||p.heat!==(m.phase==='run'?m.id:0)||protectedUntil.get(id)>now)return;
      const v=p.values,k=motionIndex;
-     if(p.state!=='ski'||p.lift||p.paused||v[k.grace]>0||v[k.finishTime])return;
+     if(p.state!=='ski'||p.lift||p.paused||v[k.grace]>0||v[k.finishTime]||session.trips.some(t=>t.seats.includes(id)))return;
      const seeking=p.seek&&(p.touch||locks.has(id))&&!p.jumping&&!v[k.pivotDir]&&cos(v[k.twist])>.99&&v[k.speed]>=1.5;
      field.set(id,{id,x:p.position.x,y:p.position.y,z:p.position.z,yaw:v[k.yaw]+v[k.twist],
        lean:sin(p.body[bodyFields.indexOf('roll')]),velocity:p.velocity,heat:p.heat,time:now,
@@ -13204,6 +13554,10 @@ function enterRoom(){
  function publish(m){
    if(host)send({type:'match',match:m});
    const changed=phase!==m?.phase;
+   if(m?.phase!=='free'&&session.trips.length){
+     for(const trip of session.trips)trip.car?.removeFromParent();
+     session.trips.length=0;session.boarding=null;
+   }
    if(!m||phase==='run'&&m.phase!=='run'||session.match?.id!==m.id){
      locks.clear();previousField.clear();protectedUntil.clear();session.aim=-1;session.spent=false;
    }
@@ -13326,6 +13680,7 @@ function enterRoom(){
    let last='',sent=0;
    session.tick=setInterval(()=>{
      const now=performance.now();
+     if(session.trips.length&&paused())session.advanceTrips(now);
      if(session.links.size||host&&session.match){
        const pose=localPose(),key=JSON.stringify(pose);
        if(host&&session.match)raceTick(now,pose);
@@ -13339,7 +13694,7 @@ function enterRoom(){
        for(const c of session.links.values())if(now-c.seen>20000)c.close();
        refreshRoom();
      }
-   },50);
+   },1000/30);
  }
  function connect(c){
    let id,previous=-Infinity;
@@ -13367,6 +13722,7 @@ function enterRoom(){
        session.pending.delete(c);session.links.set(id,c);c.seen=performance.now();
        write(c,{type:'welcome',id});
        if(session.match)write(c,{type:'match',match:session.match});
+       if(session.trips.length)shareTrips(c);
        write(c,{type:'pose',id:0,pose:localPose()});
        for(const [slot,p] of players)write(c,{type:'pose',id:slot,pose:p.latest});
        return;
@@ -13381,6 +13737,11 @@ function enterRoom(){
        write(c,{type:'pose',id:session.slot,pose:localPose()});return;
      }
      if(session.links.get(id)!==c)return;
+     if(host&&data.type==='lift'){
+       if(data.heat===session.match?.id)session.lift(data.cmd,data.key,data.value,id);
+       return;
+     }
+     if(!host&&data.type==='trips'){receiveTrips(data.trips);return}
      if(host&&data.type==='lobby'){
        if(data.heat===session.match?.id&&['enter','ready','cancel','withdraw'].includes(data.cmd))session.compete(data.cmd,id);
        return;
@@ -13417,6 +13778,7 @@ function enterRoom(){
        return;
      }
      if(session.links.get(id)!==c)return;
+     session.lift('leave',null,null,id);
      for(const [attacker,target] of locks)if(target===id)lock(attacker,-1,'cancel');
      session.links.delete(id);previousField.delete(id);protectedUntil.delete(id);locks.delete(id);removePlayer(id);send({type:'leave',id});
      const m=session.match;
@@ -13441,53 +13803,59 @@ window.addEventListener('pagehide',()=>closeRoom());
 // or restart clears the interpolation history instead of crossing the map.
 function drawPlayers(dt){
  if(!players.size)return;
- const time=performance.now()-90,labels=[];
+ const time=lastTime-58,labels=[];
  for(const [id,p] of players){
    const {tag,r,frames:q,mark}=p;
    const targeted=room?.aim===id&&rider.brace>0&&!rider.backward&&!rider.pivotDir;
    tag.classList.toggle('target',targeted);
-   tag.hidden=true;
-   if(p.car)p.car.visible=false;
    if(p.model)p.model.root.visible=p.model.contact.visible=false;
-   if(review||!room?.inside||!room.match?.rows.some(row=>row.id===id&&row.entered&&!row.out))continue;
+   if(review||!room?.inside||!room.match?.rows.some(row=>row.id===id&&row.entered&&!row.out)){tag.hidden=true;continue}
    while(q.length>1&&q[1].t<=time)q.shift();
    const a=q[0],b=q[1]||a,k=a===b?0:clamp((time-a.t)/max(1,b.t-a.t));
    const frame=k<.5?a:b;
-   applyMotion(r,a,b,k,lerp(a.time,b.time,k));
+   const trip=room.trips.find(t=>t.seats.includes(id));
+   if(trip){
+     if(trip.queued||!trip.car?.visible){tag.hidden=true;continue}
+     r.pos.copy(trip.pos);
+   }else if(frame.lift){tag.hidden=true;continue}
+   else applyMotion(r,a,b,k,lerp(a.time,b.time,k));
+   if(!trip&&a.moving&&b.moving){
+     if(a===b){
+       // Bridge a single late update. Never keep moving a missing player.
+       const ahead=clamp((time-a.t)*.001,0,.062);
+       r.pos.addScaledVector(r.vel,ahead);r.time+=ahead;
+     }else if(a.state===b.state&&a.touch===b.touch&&b.time-a.time<.16){
+       // Hermite position through turns, using the actual velocity at both ends.
+       const h=(b.time-a.time)*k*(1-k);
+       r.pos.lerpVectors(a.position,b.position,k*k*(3-2*k))
+         .addScaledVector(a.velocity,h*(1-k)).addScaledVector(b.velocity,-h*k);
+     }
+   }
    const d=camera.position.distanceTo(r.pos);
-   if(d>220)continue;
-   mark.copy(r.pos);mark.y+=frame.lift ? .45 : frame.state==='fall'?1.14:2.12;
+   if(d>220){tag.hidden=true;continue}
+   mark.copy(r.pos);mark.y+=trip?-1.7:frame.state==='fall'?1.14:2.12;
    mark.project(camera);
-   if(d>8&&(mark.z>1||mark.z<0||abs(mark.x)>1.4||abs(mark.y)>1.5))continue;
+   if(d>8&&(mark.z>1||mark.z<0||abs(mark.x)>1.4||abs(mark.y)>1.5)){tag.hidden=true;continue}
    const outfit=[frame.skier,...frame.look].join();
    if(outfit!==p.outfit){
      p.model?.dispose();p.model=makeSkier(frame.skier,frame.look,true);p.outfit=outfit;
      tag.firstChild.style.background=p.color;
    }
    const av=p.model;
-   av.root.visible=true;av.contact.visible=!frame.lift;
-   if(frame.lift){
-     const [id,,stop]=frame.lift,line=ropeLines[id],base=line.car;
-     if(p.line!==line){
-       p.car?.removeFromParent();
-       const car=p.car=base.clone();p.line=line;scene.add(car);
-       if(line.spec.seats){
-         car.bar=car.children[base.children.indexOf(base.bar)];
-         car.rests=base.rests.map(rest=>car.bar.children[base.bar.children.indexOf(rest)]);
-       }else car.doors=base.doors.map(door=>car.children[base.children.indexOf(door)]);
-     }
-     const s=lerp(a.lift[1],b.lift[1],k),boarding=lerp(a.lift[3],b.lift[3],k);
-     p.car.visible=true;
-     av.board({line:{...line,car:p.car},s,pos:line.pose(s),stop,boarding,duration:line.boardTime,cam:0});
+   av.root.visible=true;av.contact.visible=!trip;
+   if(trip){
+     av.board(trip,liftSeat(trip.line,trip.seats.indexOf(id)));
+     av.body.head.getWorldPosition(mark);mark.y+=.235;mark.project(camera);
    }else{
      r.event=frame.bumps?raceLines[frame.track]:null;
      av.update(r,dt);
    }
-   if(hideHUD||d>145||mark.z>1||mark.z<0||abs(mark.x)>1||abs(mark.y)>1)continue;
+   if(hideHUD||d>145||mark.z>1||mark.z<0||abs(mark.x)>1||abs(mark.y)>1){tag.hidden=true;continue}
    labels.push({tag,x:(1+mark.x)*innerWidth/2,y:(1-mark.y)*innerHeight/2});
-   tag.children[1].textContent=frame.name;
-   tag.lastChild.textContent=targeted?'已锁定':frame.paused?'暂停':frame.lift?frame.lift[0]+' 索':r.state==='ready'&&rider.race===3?(room.match?.rows.find(r=>r.id===id)?.ready?'已准备':'等待准备'):r.state==='ready'?techniques[r.mode].short:r.state==='walk'?'步行':r.action;
-   tag.hidden=false;
+   if(tag.children[1].textContent!==frame.name)tag.children[1].textContent=frame.name;
+   const action=targeted?'已锁定':trip?trip.line.l.id+' 索':frame.paused?'暂停':r.state==='ready'&&rider.race===3?(room.match?.rows.find(r=>r.id===id)?.ready?'已准备':'等待准备'):r.state==='ready'?techniques[r.mode].short:r.state==='walk'?'步行':r.action;
+   if(tag.lastChild.textContent!==action)tag.lastChild.textContent=action;
+   if(tag.hidden)tag.hidden=false;
  }
  if(!labels.length)return;
  // Measure in one batch, including the controls which move to the top
@@ -13717,9 +14085,11 @@ function updateInput(){
  skiInput.seek=!!room?.inside&&hold&&!room.spent&&!rider.backward&&!rider.pivotDir&&
    !skiInput.jump&&!skiInput.brake&&!skiInput.skid&&!rider.finishTime;
  skiInput.chase=null;
- const target=skiInput.seek&&players.get(room.aim)?.latest;
- if(target&&rider.touch&&target.state==='ski'){
-   const p=rider.pos,q=target.position,v=target.velocity;
+ const peer=skiInput.seek&&players.get(room.aim),target=peer?.latest;
+ if(target&&rider.touch&&target.state==='ski'&&!target.paused&&!target.lift){
+   const p=rider.pos,v=target.velocity;
+   const age=clamp((lastTime-peer.frames.at(-1).t)*.001,0,.08);
+   const q=peer.mark.copy(target.position).addScaledVector(v,age);
    const distance=hypot(q.x-p.x,q.z-p.z),lead=clamp(distance/max(4,rider.speed),.035,.52);
    let heading=atan2(q.x+v.x*lead-p.x,p.z-q.z-v.z*lead);
    if(distance>9&&target.track===rider.track.id){
@@ -13796,15 +14166,21 @@ function doAction(which,target){
    if(!ride&&!rider.pivot(skiInput.turn)&&!rider.pivotDir)toast('滑行中松开刹车和起跳键，再试试转体');
    break;
  case 'plant':if(!ride){startRun();rider.body.request()}break;
- case 'exitLift':getOff();break;
+ case 'exitLift':if(ride&&!ride.direct&&ride.dwell<0){
+   if(liftTarget(ride.line,ride.stop).end){openAtlas('lift',ride.line.l.id);break}
+   const leaving=!leavingAtStop(ride);
+   if(ride.seats)room.lift('drop',ride.id,leaving);
+   else{ride.drop=leaving?1<<ride.seat.index:0;syncHUD()}
+ }break;
  case 'liftSpeed':if(ride){
-   ride.rate=ride.boarding<ride.duration?(ride.rate===1?2:1):({1:4,2:4,4:12,12:1})[ride.rate];syncHUD()
+   if(ride.queued||ride.direct||ride.dwell>=0)break;
+   const rate=ride.boarding<ride.duration?(ride.rate===1?2:1):({1:4,2:4,4:12,12:1})[ride.rate];
+   if(ride.seats)room.lift('rate',ride.id,rate);
+   else{ride.rate=rate;syncHUD()}
  }break;
  case 'nextStop':nextStop();break;
- case 'rideOn':rideOn();break;
  case 'maplift':openAtlas('lift',nearestLift());break;
  case 'race':openAtlas('race','4C');break;
- case 'hub':chooseRoute(target.dataset.route,+target.dataset.from||0);break;
  case 'walk':{
    const a=rider.approach;
    if(!ride&&a){
@@ -13813,10 +14189,13 @@ function doAction(which,target){
    }
    break;
  }
- case 'otherLift':if(rider.approach?.other)walkToLift(rider.approach.other);break;
+ case 'guide':
+   if(!ride&&rider.approach?.exit){stationGuide(rider.approach,1);syncHUD()}
+   break;
+ case 'otherLift':if(!ride&&rider.approach?.other&&!rider.approach.ramp)walkToLift(rider.approach.other);break;
  case 'score':openPanel('finish');break;
  case 'transfer':
-   if(ride?.waiting&&ride.line.l.id==='8'&&ride.stop===2)walkToLift('10');
+   if(!ride&&rider.approach?.exit&&rider.approach.other==='10')walkToLift('10');
    else if(!ride&&!$('tip').hidden){
      if(rider.speed<.3)walkToLift('10');
      else toast(deviceTouch?'下拉摇杆刹停后再步行至 10 索':'按住 S 刹停后再步行至 10 索');
@@ -13902,10 +14281,13 @@ function keydown(e){
  if(ride){
    if(key==='Space')doAction('liftSpeed');
    if(key==='Enter')nextStop();
+   if(key==='KeyE'&&!liftTarget(ride.line,ride.stop).end)doAction('exitLift');
    return;
  }
  if(rider.state==='walk'){
    if(key==='Enter'||key==='KeyE')doAction('walk');
+   if(key==='KeyQ')doAction('guide');
+   if(key==='KeyL')doAction('otherLift');
    return;
  }
  if(key==='KeyL'){doAction('transfer');return}
@@ -14037,7 +14419,9 @@ function syncHUD(){
  if(!avatar)return;
  const ready=rider.state==='ready'&&!ride,walking=!ride&&rider.state==='walk';
  $('hud').dataset.state=ride?'ride':rider.state;
- $('hud').classList.toggle('boarding',!!ride&&ride.boarding<ride.duration);
+ const arriving=!!(ride&&(ride.dwell>=0||ride.direct));
+ $('hud').classList.toggle('arriving',arriving);
+ $('hud').classList.toggle('boarding',!!ride&&(arriving||ride.boarding<ride.duration));
  $('startBtn').hidden=rider.race===3;$('readyBtn').hidden=rider.race!==3;
  $('launch').hidden=!ready;$('feedback').hidden=ready||!!ride||walking;
  $('walkBar').hidden=!walking;$('walkPin').hidden=true;
@@ -14051,8 +14435,10 @@ function syncHUD(){
    const a=rider.approach;
    $('score').hidden=!rider.finished;
    $('otherLift').hidden=!a.other;
-   setText('otherLift','改去 '+a.other+' 索');
-   setText('pinName',a.id+' 索 · 入口');
+   $('walkGuide').hidden=!a.exit||a.routes.length<2;
+   setText('otherLift',a.exit?'换乘 10 索':'改去 '+a.other+' 索');
+   setText('pinName',a.exit?routeLabel(a.run,a.routes[a.index][1]||0).join(' · '):a.id+' 索 · 入口');
+   $('walkPin').firstElementChild.innerHTML=icon(a.exit?'ski':'lift');
  }
  $('centerBar').hidden=!!ride;
  $('telemetry').hidden=!!ride;$('liftBar').hidden=!ride;
@@ -14060,12 +14446,21 @@ function syncHUD(){
  if(ride){
    const L=ride.line,{l,spec}=L,station=liftTarget(L,ride.stop);
    const name=station.end?'上站':'中站';
-   setText('liftMaker',l.id+' 索  /  '+liftViewNames[ride.cam]+(deviceTouch?' · 点左侧切换':' · V 切换'));
-   setText('liftTitle',l.name+'  →  '+name);
+   const seat=ride.seats?' · '+(ride.seat.index+1)+' 号座':'';
+   setText('liftMaker',l.id+' 索'+seat+'  /  '+liftViewNames[ride.cam]+(innerHeight<=530?'':deviceTouch?' · 点左侧切换':' · V 切换'));
+   const off=leavingAtStop(ride),middle=!station.end;
+   setText('liftTitle',ride.clearance?'等待雪友离开站台':l.name+' → '+(off?name:'经中站上行'));
+   setText('leaveLift',middle?(off?'取消下车':'中站下车'):'返回雪道图');
+   if(middle)$('leaveLift').setAttribute('aria-pressed',String(off));
+   else $('leaveLift').removeAttribute('aria-pressed');
+   $('leaveLift').title=middle?'仅为自己选择是否在中站下车（E）':'返回雪道图';
    const boarding=ride.boarding<ride.duration;
    $('skipStop').disabled=boarding;
-   setText('skipStop',boarding?'上车中':'直达'+name);
-   setText('faster',(boarding?min(ride.rate,2):ride.rate)+'×');
+   $('skipStop').title=ride.seats?'只让自己先到站，其他乘客继续乘坐（Enter）':'直达下一站（Enter）';
+   setText('skipStop',boarding?'上车中':'直达'+(off?name:'上站'));
+   $('faster').disabled=!!ride.queued;
+   $('faster').title=ride.seats?'调整同车所有人的速度（空格）':'调整缆车速度（空格）';
+   setText('faster',ride.queued?'候车':(ride.seats?'同车 ':'')+(boarding?min(ride.rate,2):ride.rate)+'×');
  }
  updateTech();updateLabel();skyUI();hudClock=1;lastMapTick=-1;
  if(!ride){setText('height',round(rider.pos.y+1650));meter(rider.speed)}
@@ -14074,8 +14469,8 @@ function syncHUD(){
 function updateLabel(){
  if(!ride&&rider.state==='walk'){
    const a=rider.approach,l=liftBy[a.id];
-   setText('runCode',l.id);setText('runName',l.name+' · 下站');
-   setText('runLevel',a.ready?'已到闸机 · 可乘坐':'雪地行走 · '+ropeSpecs[l.id].type);
+   setText('runCode',l.id);setText('runName',l.name+' · '+(a.exit?a.exit.end?'上站':'中站':'下站'));
+   setText('runLevel',a.exit?(a.ramp?'正在离开站台':deviceTouch?'摇杆转向 · 进雪道自动滑行':'W 前进 · A / D 转向 · 进雪道自动滑行'):a.ready?'已到闸机 · 可乘坐':'雪地行走 · '+ropeSpecs[l.id].type);
    $('runCode').style.backgroundColor=l.color;return;
  }
  const [id,title]=ride?[ride.line.l.id,ride.line.l.name]:routeLabel(rider.track,rider.current);
@@ -14095,12 +14490,14 @@ function uiFrame(dt){
  if(ride){
    let L=ride.line,a=liftTarget(L,ride.stop-1),b=liftTarget(L,ride.stop),frac=clamp((ride.s-a.s)/(b.s-a.s));
    setText('liftPct',round(ride.pos.y+1646)+' m');
-   const t=ride.boarding;
-   if(t<ride.duration){
-     const label=L.spec.seats?(t<1.24?'滑到上车线':t<2.31?'屈膝落座':t<3.88?'放下护栏':'双板放上脚蹬')
-       :(t<1.12?'解开固定器':t<2.98?'脱板并提起双板':t<4.99?'双板插入门外板槽':t<7?'步入吊厢':'转身落座');
-     setText('liftMaker',L.l.id+' 索  /  '+L.spec.type+' · 乘车');
-     setText('liftTitle',label);frac=t/ride.duration;
+   const t=boardingTime(ride);
+   if(ride.dwell>=0||ride.direct){
+     setText('liftTitle',ride.dwell<0?'即将到站':leavingAtStop(ride)?(L.spec.seats?'起身滑下吊椅':'出舱取板'):'中站停靠 · 原座继续上行');
+   }else if(ride.boarding<ride.duration){
+     const label=L.spec.seats?(t<1.24?'滑到上车线':t<2.16?'屈膝落座':'坐稳，驶离站台')
+       :(t<1.12?'解开固定器':t<2.98?'脱板并提起双板':t<4.99?'双板插入门外板槽':t<7?'步入吊厢':t<7.92?'转身落座':'等待发车');
+     setText('liftMaker',L.l.id+' 索  /  '+L.spec.type+(ride.seats?' · '+(ride.seat.index+1)+' 号座':' · 乘车'));
+     setText('liftTitle',ride.queued?'前车驶离后自动上车':label);frac=ride.boarding/ride.duration;
    }
    $('liftProgress').style.width=(100*frac)+'%';
  }else{
@@ -14120,10 +14517,14 @@ function uiFrame(dt){
      const a=r.approach,p=r.pos,q=a.path[0],pin=$('walkPin');
      let dist=hypot(q.x-p.x,q.z-p.z);
      for(let i=1;i<a.path.length;i++)dist+=a.path[i].distanceTo(a.path[i-1]);
-     setText('clock',formatTime(r.time));setText('toGo','已完滑');
+     setText('clock',formatTime(r.time));setText('toGo',a.exit?'雪地行走':'已完滑');
      $('runProgress').style.width='100%';setText('raceCount','');
      setText('walkKey',a.ready?'Enter':a.auto?'S':'W');
-     setText('walkAction',a.ready?(a.id==='4'?'脱板乘 4 索':'穿板乘 '+a.id+' 索'):(a.auto?'行走中':'步行至 '+a.id+' 索')+' · '+formatLen(dist));
+     $('otherLift').disabled=!!a.ramp;
+     if(a.exit){
+       const code=routeLabel(a.run,a.routes[a.index][1]||0)[0];
+       setText('walkAction',(a.auto?'走向 ':'去 ')+code+' · '+formatLen(dist));
+     }else setText('walkAction',a.ready?(a.id==='4'?'脱板乘 4 索':'穿板乘 '+a.id+' 索'):(a.auto?'行走中':'步行至 '+a.id+' 索')+' · '+formatLen(dist));
      const angle=atan2(q.x-p.x,p.z-q.z)-visual.heading;
      $('walkArrow').style.transform='rotate('+(a.ready?0:angle)+'rad)';
      const mark=a.gate.clone();mark.y+=2.32;mark.project(camera);
@@ -14161,7 +14562,7 @@ function setupUI(){
 // Menus intentionally freeze the whole physical scene. Navigation returns to
 // the same rider, including the middle of a carve, a fall or a ride.
 let mapReturn=null,panelHistory=[],focusBefore=null;
-const essential=new Set(['station','finish','fall']);
+const essential=new Set(['finish','fall']);
 function closeScreens(){
  if(studio)studio.dispose();
  if(atlasOpen)snapView=true;
@@ -14178,11 +14579,6 @@ function closeTop(){
    if(panel==='room'&&room?.active&&!room.inside)return;
    if(panel==='room'&&room&&!room.active)closeRoom();
    if(panelHistory.length){let p=panelHistory.pop();openPanel(p,true);return}
-   if(panel==='station'&&ride&&ride.waiting){
-     if(!liftTarget(ride.line,ride.stop).end)rideOn();
-     else openAtlas('run',stationRoutes()[0][0]);
-     return;
-   }
    if(panel==='finish'){if(rider.state==='walk')closeScreens();else restartRun();return}
    if(panel==='fall'){recoverRun();return}
    panel=null;$('shade').hidden=true;lastTime=0;resetInput();return;
@@ -14190,7 +14586,6 @@ function closeTop(){
  if(atlasOpen){
    let p=mapReturn;closeScreens();
    if(p)openPanel(p,true);
-   else if(ride?.waiting)openPanel('station',true);
    else if(!ride&&rider.state==='finish')openPanel('finish',true);
    else if(!ride&&rider.state==='fall'&&rider.downTime>1.66)openPanel('fall',true);
    return;
@@ -14219,14 +14614,14 @@ function refreshOptions(){
 }
 function helpContent(){
  const groups=[
-  ['滑行与制动',[['W','刹停后按住重新迈步。板头外开，左右脚交替用内刃蹬雪，提速后自动收回平行滑行，持续按住收身加速'],['A D',STEP_TURN_KMH+' km/h 及以下，四种滑法都用换脚踏步转向。提速后恢复所选滑法，在岔路口朝支线转向即可换道'],['S ↓ X','起刹时速在 30 km/h 及以下用犁式，超过 30 km/h 用平行横切。单按近直线减速，同时按左或右可拐弯刹停'],['空格','轻点低跳，长按蓄力，松开起跳。1.2 秒蓄满后可继续按住，腾空时左右调板'],['R','摔倒后起身，正常滑行时回到起点']]],
-  ['技术与姿势',[['K','联机时按住锁定正前方 90° 内最近的雪友，自动下蹲、加速追击。命中加 1 分，对方减 1 分。对方刹车、急转或飞坡躲过后，双方得分相反。松开可取消，倒滑和转体时无法冲撞'],['Option','平花或空中转体 180°，再次转体切回正滑。腾空时左右转向，板尾朝前落地也能倒滑'],['1','平行式 · 双板平行画弧，外板承重，换刃时轻微伸展'],['2','搓雪小回转 · 上身朝坡下，滚脚踝让双板横切控速。连续换刃时，收腿可借力短暂离雪。进入 4B 猫跳挑战，随每排雪包左右换向'],['3','大回转 · 入弯先轻搓一下雪，随后咬刃沿长弧加速'],['4','刻滑 · 入弯直接立刃，让板尾沿板头的轨迹走出窄弧'],['Shift','按住临时切到刻滑，松开回原技术'],['E','手动点杖。自动点杖随转弯换向，持续同向时双手保持在身前'],['B','切换并板窄站距和自然站距'],['Q','按所选技术连续换刃，可随时手动干预']]],
-  ['视角与雪场',[['V','切换滑行或缆车视角。拖动画面环视，滚轮缩放'],['C','按住后视，松开回到当前视角。转向和滑行方向保持不变'],['I','房主一键复制局域网 IP 和端口'],['W','终点按住迈步去闸机，松开停步，A / D 转向。也可点步行按钮自动走'],['L','莎萨经过 10 索入口时，刹停后按 L 转为步行'],['Enter','进闸后上车。吊椅穿板落座，吊厢脱板入槽。坐稳后再按直达下一站，空格调速'],['M','打开 3D 雪道图、乘坐索道或参加挑战'],['T N','切换天气或切换昼夜'],['G','隐藏和显示界面'],['Z','回看最近 12 秒，空格暂停，左右键逐帧，V 换视角，T 调速'],['F','模拟失衡摔倒'],['H Esc','操作说明或暂停与设置']]]
+  ['滑行与制动',[['W','刹停后按住重新迈步。板头外开，左右脚交替用内刃蹬雪，提速后恢复所选滑法，持续按住可保持滑姿加速'],['A D',STEP_TURN_KMH+' km/h 及以下，四种滑法都用换脚踏步转向。提速后恢复所选滑法，在岔路口朝支线转向即可换道'],['S ↓ X','起刹时速在 30 km/h 及以下用犁式，超过 30 km/h 用平行横切。单按近直线减速，同时按左或右可拐弯刹停'],['空格','轻点低跳，长按蓄力，松开起跳。1.2 秒蓄满后可继续按住，腾空时左右调板'],['R','摔倒后起身，正常滑行时回到起点']]],
+  ['技术与姿势',[['K','联机时按住锁定正前方 90° 内最近的雪友，自动下蹲、加速追击。命中加 1 分，对方减 1 分。对方刹车、急转或飞坡躲过后，双方得分相反。松开可取消，倒滑和转体时无法冲撞'],['Option','平花或空中转体 180°，再次转体切回正滑。腾空时左右转向，板尾朝前落地也能倒滑'],['1','平行式 · 双板平行画弧，外板承重，换刃时轻微伸展'],['2','搓雪小回转 · 上身朝坡下，滚脚踝让双板横切控速。连续换刃时，收腿可借力短暂离雪。进入 4B 猫跳挑战，随每排雪包左右换向'],['3','大回转 · 入弯先轻搓一下雪，随后咬刃沿长弧加速'],['4','刻滑 · 入弯直接立刃，让板尾沿板头的轨迹走出窄弧'],['Shift','按住临时切到刻滑，松开回原技术'],['E','手动点杖。自动点杖随转弯换向，持续同向时双手保持在身前'],['B','默认自然站距，按 B 切换并板窄站距'],['Q','按所选技术连续换刃，可随时手动干预']]],
+  ['视角与雪场',[['V','切换滑行或缆车视角。拖动画面环视，滚轮缩放'],['C','按住后视，松开回到当前视角。转向和滑行方向保持不变'],['I','房主一键复制局域网 IP 和端口'],['W','下车后自动走出站台。按住前进，A / D 转向，走进雪道自动起滑。Q 换路标，点步行按钮可沿指引自动走。终点按住前往闸机'],['L','莎萨经过 10 索入口时，刹停后按 L 转为步行'],['Enter','进闸后上车。坐稳后再按可独自直达下车站，空格调整同车速度。默认原座上行，按 E 选择或取消中站下车'],['M','打开 3D 雪道图、乘坐索道或参加挑战'],['T N','切换天气或切换昼夜'],['G','隐藏和显示界面'],['Z','回看最近 12 秒，空格暂停，左右键逐帧，V 换视角，T 调速'],['F','模拟失衡摔倒'],['H Esc','操作说明或暂停与设置']]]
  ];
  return `<p class="lead">方向键与 W A S D 对应。默认开启循迹辅助，在雪道内松开方向键会逐渐回到线路上，在缓坡失速时会自动撑杖。可在设置中关闭。</p>
  <div class="helpGrid">${groups.map(([name,items])=>`<div><h3>${name}</h3>${items.map(([key,desc])=>`<div class="bind"><div>${key.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(' ')}</div><span>${desc}</span></div>`).join('')}</div>`).join('')}</div>
  <p class="note">动作条下方的两条白线分别表示左右板的负荷。低速以站立为主，高速持续立刃后才会出现深压、反弓和短暂触雪。屏幕上的角度是模拟板刃角度。</p>
- <p class="note">手机左下角摇杆上推前进，左右转向，下拉刹车，松开滑行。右侧蓝色按钮点开或按住滑向目标可切换四种滑法。点「平花」转体，按住起跳蓄力后松手。按住后视可看身后的雪友。点顶部雪道名选线，暂停菜单可调镜头、并板和连续换刃。乘索道时用空格切换速度，回车直达下一站。</p>
+ <p class="note">手机左下角摇杆上推前进，左右转向，下拉刹车，松开滑行。右侧蓝色按钮点开或按住滑向目标可切换四种滑法。点「平花」转体，按住起跳蓄力后松手。按住后视可看身后的雪友。点顶部雪道名选线，暂停菜单可调镜头、并板和连续换刃。乘索道时可点「中站下车」，没选就原座继续上行。下车后推摇杆选方向，也可点路标按钮跟随指引。</p>
  <div class="dialogActions">${control('credits','资料来源','fold')}${control('close','知道了','check',true)}</div>`;
 }
 function creditsContent(){
@@ -14245,9 +14640,6 @@ function creditsContent(){
  <p lang="en">${link('https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM','Copernicus DEM')} · produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.</p>
  <p>Three.js · fflate · Barlow Condensed。开源许可全文随本文件提供。游戏可离线运行，上述资料链接需要网络。</p>
  <div class="dialogActions">${control('close','返回','left',true)}</div>`;
-}
-function stationRoutes(){
- return unload[ride.line.l.id][ride.stop-1];
 }
 function nearestLift(){
  if(ride)return ride.line.l.id;
@@ -14328,7 +14720,7 @@ function openPanel(kind,back=false){
     choices('cam','滑行视角',viewNames)+
     optionRow('assist','循迹辅助','松开转向时，逐渐回到雪道方向')+
     optionRow('rhythm','连续换刃','按所选技术自动带出左右节奏')+
-    optionRow('closeSkis','并板','减小双板间距，仍保留独立立刃')+
+    optionRow('closeSkis','并板','默认自然站距。开启后减小双板间距，保留独立立刃')+
     optionRow('audio','雪场音效','风声、板刃摩擦、点杖与落地声')+
     `<div class="dialogActions">${control('close','返回','left')}${control('resume','继续','play',true)}</div>`;
  }else if(kind==='fall'){
@@ -14336,15 +14728,6 @@ function openPanel(kind,back=false){
    const racing=r.race===3;
    body=`<p class="lead">${racing?'比赛继续计时。起身后从附近的安全位置继续滑行。':'可以从附近的安全位置起身。正滑或倒滑落地时，尽量让双板顺着滑行方向。'}</p>
      <div class="dialogActions">${racing?control('room','查看排名','flag'):control('restart','回到起点','home')}${control('recover','起身继续  R','up',true)}</div>${replayLink}`;
- }else if(kind==='station'){
-   const L=ride.line,a=liftTarget(L,ride.stop),top=a.end;
-   tag=L.l.id+' 索 · '+L.l.name;title=(top?'抵达上站':'抵达中站')+'   '+round(a.base+1650)+' m';
-   body=`<p class="lead">选择出站雪道。「接驳」会直接送到支线起点。</p>
-    <div class="stationList">${stationRoutes().map(([id,s=0,via])=>{
-      const t=byId[id],a=routeLabel(t,s);
-      return `<button class="option" data-do="hub" data-route="${id}" data-from="${s}"><span class="grade-badge" style="background:${levelColors[t.level]}">${a[0]}</span><b>${a[1]}${s&&id!=='4D'?'下段':''}</b><small>${via?'经 '+via+' 接驳 · ':''}${levels[t.level]}</small>${icon('right')}</button>`;
-    }).join('')}</div>
-    <div class="dialogActions">${control('map','3D 雪道图','fold',top)}${top?(L.l.id==='8'?control('transfer','步行至 10 索','lift',true):''):control('rideOn',L.l.id==='4'?'换乘至上站':'继续到上站','lift',true)}</div>`;
  }else if(kind==='finish'){
    const moguls=r.event?.bumps;
    title=moguls?'猫跳挑战完成':r.race?'计时赛完成':'到达终点';tag=r.event?.name||tag;
@@ -14415,16 +14798,16 @@ function moveCamera(dt=.016,instant=snapView){
  // Neither the camera rig nor the model changes with phone orientation.
  if(ride){
    const a=ride.pos,variant=ride.cam;
-   const {car,spec}=ride.line,t=ride.boarding;
-   if(t<ride.duration){
-     const x=((spec.seats||1)-1)*.2475,step=smooth(2.74,6.54,t);
+   const {car,seat}=ride,{spec}=ride.line,t=boardingTime(ride);
+   if(ride.boarding<ride.duration||ride.dwell>=0&&leavingAtStop(ride)){
+     const {x,side}=seat,step=smooth(2.74,6.54,t);
      // Cut to the opposite corner as the skier steps through the open doorway.
      // A tracking shot through the door would cross the sliding glass and seals.
-     const inside=!spec.seats&&t>=6.5,sit=smooth(6.5,7.92,t);
+     const inside=!spec.seats&&t>=6.5;
      const target=spec.seats?v3(x,-2.615,-1.62+1.32*smooth(.2,1.97,t)):
-       inside?v3(.77-.24*sit,-2.45-.32*sit,.04+.22*sit):v3(2.55-1.91*step,-2.743,.666-.596*step);
-     const eye=spec.seats?v3(x+2.78,-1.72,-3.95+1.89*smooth(.2,1.92,t)):
-       inside?v3(-.64,-2.16,-.47):v3(4.14-.15*step,-1.99,-3.22+2.97*step);
+       ride.queued?v3(1,-2.65,0):avatar.body.hub.position.clone().add(v3(0,.35,0));
+     const eye=spec.seats?v3(x+sign(x)*2.78,-1.72,-3.95+1.89*smooth(.2,1.92,t)):
+       inside?v3(-sign(x)*.65,-1.97,-side*.32):v3(4.14-.15*step,-1.99,side*(-3.22+2.97*step));
      if(inside){
        target.sub(eye).applyAxisAngle(UP,-vis.orbit).add(eye);
        target.y-=vis.orbitY;
@@ -14441,10 +14824,9 @@ function moveCamera(dt=.016,instant=snapView){
    if(variant===4){
      // Rotate the eye around the neck instead of looking back into the jacket.
      // Both the eye and the view axes ride the suspension with the cabin.
-     const seats=spec.seats,glance=vis.orbit-(seats?0:.26);
-     if(seats)camera.position.set((seats-1)*.2475+.136*sin(glance),-1.868,-.057-.136*cos(glance));
-     else camera.position.set(.615+.115*sin(glance),-2.381,.486-.115*cos(glance));
-     camera.position.applyQuaternion(car.quaternion).add(car.position);
+     const seats=spec.seats,glance=vis.orbit+(seat.side<0?PI:0)-(seats?0:sign(seat.x)*seat.side*.26);
+     avatar.body.head.getWorldPosition(camera.position);
+     camera.position.add(v3(.126*sin(glance),-.006,-.126*cos(glance)).applyQuaternion(car.quaternion));
      vis.yaw=a.yaw+glance;
      camera.fov=clamp(73/vis.dist,48,90);
      camera.rotation.set((seats?-.105:.094)-vis.orbitY,-glance,0,'YXZ');
@@ -14487,7 +14869,11 @@ function moveCamera(dt=.016,instant=snapView){
  if(rider.mode===1&&(rider.touch||rider.rebound))follow=turn(course,velocity,prefs.assist?.24:.75);
  if(rider.mode===0&&rider.touch&&prefs.assist&&cam!==3)follow=turn(course,velocity,.38);
  if(rider.skid>.01)follow=turn(follow,rider.slideYaw+.27*rider.slideDir,rider.skid);
- const yawAim=(fall?turn(vis.yaw,course,.052):follow);
+ // Track unloading from the open side of the chair, then ease back
+ // behind the skier as the departing chair clears the camera.
+ const deck=rider.approach?.ramp&&ropeSpecs[rider.approach.id].seats?rider.approach.exit.deck:null;
+ const exitView=deck?1-smooth(2.2,9.6,(p.x-deck.x)*deck.dx+(p.z-deck.z)*deck.dz):0;
+ const yawAim=exitView?turn(follow,deck.yaw-2.16,exitView):fall?turn(vis.yaw,course,.052):follow;
  vis.yaw=turn(vis.yaw,yawAim,instant?1:1-exp(-dt*(cam===3?6:4.55)));
  // Flip only the view. Follow yaw, chosen camera, zoom and ski input
  // continue unchanged. Recompute height immediately on each side of the hill.
@@ -14497,7 +14883,7 @@ function moveCamera(dt=.016,instant=snapView){
  const yaw=vis.heading=vis.yaw+(rear?PI:vis.orbit+(cam===3?.859:0));
  const lineup=room?.active&&rider.state==='ready'?clamp(1/camera.aspect,1,2.35):1;
  vis.lineup=damp(vis.lineup??1,lineup,6,dt);
- const ds=vis.lineup*([4.96,3.75,7.52,4.68][cam]+fast*(cam===1?.53:cam===3?.37:1.02)+smooth(0,1.1,rider.downTime)*1.35)*vis.dist;
+ const ds=lerp(vis.lineup*([4.96,3.75,7.52,4.68][cam]+fast*(cam===1?.53:cam===3?.37:1.02)+smooth(0,1.1,rider.downTime)*1.35),3.43,exitView)*vis.dist;
  const x=p.x-ds*sin(yaw),z=p.z+ds*cos(yaw);
  const ground=rider.event?.bumps?baseH:H;
  const sx=sin(yaw),sz=-cos(yaw),elevation=ground(p.x,p.z);
@@ -14507,6 +14893,7 @@ function moveCamera(dt=.016,instant=snapView){
  const centre=clamp(lerp(backPitch,projDrop,.54),-.72,.74);
  const base=[2.24,1.54,4.91,1.92][cam]+fast*(cam===1?.15:.41)+(rider.event?.bumps ? .92 : 0);
  let high=max(.82+H(x,z),elevation+base+tan(centre)*ds*(cam===2?.93:.79)+(rear?0:tan(vis.orbitY))*ds);
+ if(exitView)high=lerp(high,anchor+1.74,exitView);
  if(!rider.touch&&!rider.rebound)high+=rider.jumpHeight*.68;
  const h=high-anchor;
  vis.cameraHeight=instant?h:damp(vis.cameraHeight,h,fall?7:13.28,dt);
@@ -14527,12 +14914,7 @@ function liftTarget(line,index){return line.stops[clamp(index,0,line.stops.lengt
 // turnstile lanes. The gate position comes from the rendered station itself.
 function walkToLift(id){
  const r=rider,p=r.pos,l=liftBy[id],g=l.gate;
- if(ride){
-   // 8 upper unload, on the open side of the terminal.
-   p.set(629,H(629,995),995);ride=null;resetClip();clearFX();r.race=0;
-   r.approach=null;
-   r.finished=false;r.time=0;
- }
+ if(r.approach?.exit)r.approach=null;
  const atEntry=r.finished&&r.arrival&&id===r.track.apron.lift;
  if(atEntry){
    r.state='walk';r.twist=r.pivotDir=r.brace=0;r.brakeMode='';r.arrival=null;r.halted=false;r.windup=0;
@@ -14570,46 +14952,129 @@ function walkToLift(id){
  r.approach={id,gate:g,path,ready:false,auto:false,other:id==='4'?'8':id==='8'?'4':''};
  closeScreens();clearOrbit();playing=true;syncHUD();sound.start();
 }
-function boardLift(id,start=0){
+function liftDeparture(line,index,id=0){
+ const s=line.stops[index].s+.01;
+ return {line,id,t:line.clockAt(s),s,pos:line.pose(s),rate:1,stop:index+1,dwell:-1,drop:0,clearance:0,queued:false,
+   cam:4,boarding:0,duration:line.boardTime,car:id?null:line.car,
+   seats:id?Array(line.spec.seats||8).fill(-1):null,seat:liftSeat(line,line.spec.seats?0:6)};
+}
+function boardLift(id,start=0,trip=null){
  const line=ropeLines[id];if(!line)return;
+ const index=clamp(start,0,line.stops.length-2);
+ if(room?.inside&&!trip){room.lift('board',id,index);return}
  closeScreens();resetClip();resetInput();clearOrbit();clearFX();$('notice').hidden=true;rider.race=0;rider.gates=[];showGates();
- const index=clamp(start,0,line.stops.length-2),s=line.stops[index].s+.01;
  snowOrigin.value.set(99999,99999);bed.patch.visible=false;
- ride={line,t:line.clockAt(s),s,pos:line.pose(s),rate:1,stop:index+1,waiting:false,cam:4,boarding:0,duration:line.boardTime};
+ ride=trip||liftDeparture(line,index);
+ if(trip)ride.seat=liftSeat(line,trip.seats.indexOf(room.slot));
  frameClock=0;playing=false;syncHUD();sound.start();
 }
+// A passenger walks clear of the moving lane before steering on the snow.
+// Use the existing piste entrances. The gold guide is optional.
+function stationGuide(a,step=0){
+ a.index=(a.index+step)%a.routes.length;
+ const [id,s=0]=a.routes[a.index],q=a.exit.deck;
+ a.run=byId[id];
+ const p=at(a.run,s+3);
+ a.gate=v3(p.x,p.y,p.z);
+ a.path=a.ramp?[a.ramp]:[];
+ const x=-(p.x-q.x)*q.dz+(p.z-q.z)*q.dx;
+ const d=(p.x-q.x)*q.dx+(p.z-q.z)*q.dz;
+ // Go round the station pillars before turning back toward the valley.
+ if((a.ramp||hypot(rider.pos.x-q.x,rider.pos.z-q.z)<15)&&d<10&&abs(x)>9){
+   const u=sign(x)*10;
+   a.path.push(v3(q.x-u*q.dz+11*q.dx,q.y,q.z+u*q.dx+11*q.dz));
+ }
+ a.path.push(a.gate);a.follow=true;
+}
 function getOff(){
- if(!ride)return;
- if(!ride.waiting){openAtlas('lift',ride.line.l.id);return}
- openPanel('station');
+ const {line,stop,seat}=ride,id=line.l.id,station=line.stops[stop],q=station.deck;
+ const routes=unload[id][stop-1].filter(([code,s=0,via])=>{
+   const e=at(byId[code],s);
+   return !via&&hypot(e.x-q.x,e.z-q.z)<115;
+ });
+ const r=rider;
+ r.route(byId[routes[0][0]],routes[0][1]||0);
+ // The last frame of the seat animation and first stride share a footprint.
+ const x=line.spec.seats?seat.x:2.68+.56*(seat.column-1.5);
+ const d=line.spec.seats?2.18:-.91*seat.side;
+ r.pos.set(q.x-x*q.dz+d*q.dx,q.y+.012,q.z+x*q.dx+d*q.dz);
+ r.yaw=r.courseYaw=r.lastYaw=q.yaw;r.n.set(0,1,0);
+ r.wedge=r.body.splice=0;r.state='walk';r.speed=1.6;
+ r.vel.set(q.dx,0,q.dz).multiplyScalar(r.speed);
+ // Fan the lanes out on the snow. Keep both gondola rows separate at rest.
+ const u=line.spec.seats?x*1.58+q.offset:2.68+(x-2.68)*1.5;
+ const travel=line.spec.seats?11.5:12.65-seat.side*1.12;
+ const ramp=v3(q.x-u*q.dz+travel*q.dx,0,q.z+u*q.dx+travel*q.dz);
+ ramp.y=H(ramp.x,ramp.z);
+ r.approach={id,exit:station,routes,index:0,ramp,auto:false,other:id==='8'&&station.end?'10':''};
+ stationGuide(r.approach);
+ ride=null;playing=true;frameClock=0;resetClip();resetInput();clearOrbit();showGates();syncHUD();
 }
 function nextStop(){
- if(!ride||ride.boarding<ride.duration)return;
- const L=ride.line,a=liftTarget(L,ride.stop);
- ride.s=a.s;ride.t=L.clockAt(a.s);ride.pos=L.pose(ride.s);
- ride.waiting=true;snapView=true;openPanel('station');sound.effect('station');
+ if(!ride||ride.boarding<ride.duration||ride.direct||ride.dwell>=0)return;
+ // Only detach this passenger. Play the final approach with the guards
+ // opening before the exit, without advancing anyone else's vehicle.
+ const line=ride.line,stop=leavingAtStop(ride)?ride.stop:ride.stop+1;
+ const s=max(stop===ride.stop?ride.s:0,line.stops[stop].s-(line.spec.seats?28:4));
+ const shared=!!ride.seats;
+ ride={...ride,id:0,seats:null,car:line.car,stop,s,t:line.clockAt(s),pos:line.pose(s),direct:true,clearance:0,rate:5};
+ if(shared)room.lift('leave');
+ clearOrbit();syncHUD();
 }
-function rideOn(){
- if(!ride||ride.stop>=ride.line.stops.length-1)return;
- ride.waiting=false;ride.stop++;closeScreens();syncHUD();
-}
-function advanceLift(dt){
- if(ride.waiting)return;
- const {line}=ride,a=liftTarget(line,ride.stop);
- if(ride.boarding<ride.duration){
-   const t=ride.boarding=min(ride.duration,ride.boarding+dt*min(ride.rate,2));
-   if(line.spec.seats){
-     ride.s=line.stops[ride.stop-1].s+.01+1.68*smooth(0,1.81,t)+max(0,t-1.81)*.76;
-     ride.pos=line.pose(ride.s);ride.t=line.clockAt(ride.s);
+function advanceLift(dt,trip,limit=Infinity){
+ const {line}=trip,a=liftTarget(line,trip.stop);
+ if(trip.dwell>=0){
+   const delay=(a.end||trip.drop?line.exitTime:.65)+(line.spec.seats?0:1);
+   trip.dwell=min(delay,trip.dwell+dt*min(2,trip.rate));
+   // Clients render the same exit, but only the host changes the manifest.
+   if(trip.dwell<delay||trip.seats&&!room?.host)return;
+   if(trip===ride&&leavingAtStop(trip))ride={...trip,landed:true};
+   if(trip.seats)for(let i=0;i<trip.seats.length;i++){
+     if(a.end||trip.drop&(1<<i))trip.seats[i]=-1;
    }
-   if(t===ride.duration){ride.rate=1;clearOrbit();syncHUD()}
+   if(a.end||(trip.seats?trip.seats.every(id=>id<0):trip.drop)){
+     trip.done=true;if(trip.car)trip.car.visible=false;
+   }else{
+     // The last skiers must clear the outgoing cable at walking speed,
+     // even when the remaining passengers chose 12×.
+     if(trip.drop&&line.spec.seats)trip.clearance=3.8;
+     trip.stop++;trip.drop=0;trip.dwell=-1;
+     if(trip===ride)syncHUD();
+   }
+   return true;
+ }
+ if(trip.clearance>0){
+   trip.clearance=max(0,trip.clearance-dt);
+   if(!trip.clearance&&trip===ride)syncHUD();
    return;
  }
- ride.t+=dt*ride.rate;
- if(ride.t>=line.clockAt(a.s)){nextStop();return}
- ride.s=line.distanceAt(ride.t);ride.pos=line.pose(ride.s);
+ if(trip.queued){
+   if(limit<trip.s)return;
+   trip.queued=false;
+   if(trip===ride){clearOrbit();syncHUD()}
+ }
+ if(trip.boarding<trip.duration){
+   const rate=min(trip.rate,2),left=trip.duration-trip.boarding;
+   const t=trip.boarding=min(trip.duration,trip.boarding+dt*rate);
+   if(line.spec.seats){
+     trip.s=line.stops[trip.stop-1].s+.01+1.68*smooth(0,1.81,t)+max(0,t-1.81)*.76;
+     trip.pos=line.pose(trip.s);trip.t=line.clockAt(trip.s);
+   }
+   if(t<trip.duration)return;
+   dt=max(0,dt-left/rate);trip.rate=1;
+   if(trip===ride){clearOrbit();syncHUD()}
+ }
+ trip.t=min(trip.t+dt*trip.rate,line.clockAt(min(a.s,limit)));
+ const arrived=trip.t>=line.clockAt(a.s);
+ trip.s=arrived?a.s:line.distanceAt(trip.t);trip.pos=line.pose(trip.s);
+ if(arrived){
+   trip.dwell=0;
+   if(trip===ride){clearOrbit();syncHUD();sound.effect('station')}
+   return true;
+ }
 }
 function chooseRoute(id,from=0,race=0,go=false){
+ if(ride?.seats||room?.boarding)room.lift('leave');
  resetInput();closeScreens();ride=null;resetClip();
  if(race===1||race===2)prefs.mode=race;
  const r=byId[id]||byId['4C'];
@@ -14644,7 +15109,10 @@ function connectedRun(){
 }
 function eventListener(key,value){
  sound.effect(key,value);
- if(key==='change'){updateLabel();toast(routeLabel(value,rider.current).join(' · '),'route',1.15)}
+ if(key==='depart'||key==='change'){
+   if(key==='depart'){syncHUD();resetClip();showGates()}
+   updateLabel();toast(routeLabel(value,rider.current).join(' · '),'route',1.15);
+ }
  else if(key==='gate'){toast('过门  '+rider.passed+' / '+rider.gates.length,'good',.83)}
  else if(key==='miss')toast('漏门  + 2 秒','bad',.87);
  else if(key==='land'){plume?.splash(rider.pos,265,clamp(value*.88,.32,1.13));toast((rider.backward?'倒滑落地':'落地')+' · 腾空 '+value.toFixed(2)+' 秒','',1.26)}
@@ -14671,7 +15139,11 @@ function simulate(dt){
  const target=prefs.snow?(inside?.1:1-.79*moving):0;
  const rate=inside?.12:target>rider.suitSnow?.12:.47+1.58*moving;
  rider.suitSnow=lerp(rider.suitSnow,target,1-exp(-dt*rate));
- if(ride){advanceLift(dt);return}
+ if(ride){
+   if(!ride.landed&&!ride.seats)advanceLift(dt,ride);
+   if(ride.landed)getOff();
+   return;
+ }
  if(!playing)return;
  const testContact=prefs.traffic&&!rider.race&&rider.state==='ski';
  const oldLean=rider.body.roll,oldYaw=rider.facing;
@@ -14706,6 +15178,7 @@ function frame(t){
  if(hidden||stopped){lastTime=0;requestAnimationFrame(frame);return}
  const raw=lastTime?(t-lastTime)/1000:1/60;lastTime=t;
  const dt=clamp(raw,.001,.11);
+ if(room?.trips.length)room.advanceTrips(performance.now());
  fitView();
  if(studio){studio.draw();requestAnimationFrame(frame);return}
  if(atlasOpen){
@@ -14717,7 +15190,10 @@ function frame(t){
    let playbackStep=dt;
    if(review)playbackStep=updateReview(dt);
    else if(!frozen){elapsed+=dt;simulate(dt)}
-   if(ride)avatar.board(ride);
+   avatar.root.visible=!ride?.queued&&!ride?.landed;
+   if(ride&&avatar.root.visible){
+     poseCarrier(ride);avatar.board(ride);
+   }
    moveCamera(dt);daylight(review?0:dt,ride?ride.pos:rider.pos,!review&&(snapView||framesSeen===0));snapView=false;
    terrainLOD(camera.position);updateVisibility(camera);
    avatar.contact.visible=!ride;
