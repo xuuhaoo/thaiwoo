@@ -630,22 +630,22 @@ select#roomAddress{display:block;background:#10293e;border:1px solid #b6eaff42;b
 .roster em{font-size:11px;font-style:normal;color:#8df8d7;white-space:nowrap}
 #modal.studio{width:min(810px,100%);overflow:hidden}
 .studio .dialogBody{padding:0}
-.studioLayout{display:grid;grid-template-columns:43% 1fr;height:min(656px,100dvh - var(--t) - var(--b) - 102px)}
+.studioLayout{display:grid;grid-template-columns:43% 1fr;height:min(680px,100dvh - var(--t) - var(--b) - 102px)}
 .fitting{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,#f1faff 0%,#dcecf7 30%,#8eb1ca 100%);color:#102c43}
 .fitting:before{content:"";position:absolute;bottom:9%;left:10%;right:10%;height:9%;background:radial-gradient(ellipse,#35587866 0%,transparent 68%)}
 #mannequin{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transform:scaleY(-1)}
 #mannequin:active{cursor:grabbing}
-.fitting>span{position:absolute;left:0;right:0;bottom:13px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;pointer-events:none;font-weight:600}
+.fitting>span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:13px;background:#eff9ffce;border-radius:14px;padding:5px 12px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;pointer-events:none;font-weight:600}
 .fitting .ico{width:14px}
 #zoomLook{position:absolute;right:12px;top:12px;background:#f9fcffb5;border-radius:10px;padding:7px 11px;min-height:34px;font-size:12px;font-weight:650}
 .studioForm{display:flex;min-width:0;min-height:0;flex-direction:column}
-.studioFields{overflow:auto;padding:18px 23px 8px;scrollbar-width:thin}
+.studioFields{overflow:auto;padding:14px 23px 8px;scrollbar-width:thin}
 .studioForm .dialogActions{margin:0;padding:13px 22px;box-shadow:0 -6px 18px #00132c1c;border-top:1px solid #e8f7ff24}
 .studioForm .nameField{display:flex;align-items:center;gap:18px;white-space:nowrap;margin-bottom:10px}
 .studioForm .nameField input{margin:0}
-#gear{margin-top:10px;--palette:min(100% - 62px,276px)}
+#gear{margin-top:6px;--palette:min(100% - 62px,276px)}
 #gear .switcher{width:var(--palette);margin:2px 0;min-width:0}
-.gearRow,.shapeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:45px}
+.gearRow,.shapeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px}
 .gearRow>div:first-child{flex:none}
 .gearRow b{font-size:13px;display:block;white-space:nowrap}
 .gearRow small{display:block;font-size:11px}
@@ -670,7 +670,7 @@ select#roomAddress{display:block;background:#10293e;border:1px solid #b6eaff42;b
 }
 @media(max-width:620px) and (orientation:portrait){
  .studioLayout{grid-template-columns:100%;grid-template-rows:36% minmax(0,1fr);height:min(810px,100dvh - var(--t) - var(--b) - 70px)}
- .fitting>span{justify-content:flex-start;padding:0 10px}
+ .fitting>span{left:9px;transform:none;padding:4px 9px}
  .gearRow{min-height:44px}
 }
 @media(max-width:540px) and (orientation:landscape){
@@ -7536,6 +7536,9 @@ function badgeArt(c,w,h){
 }
 // Flat patterns in millimetres. Panel edges, zips and heat transfers use
 // the actual fabric UVs, so no raised tubes or labels can slip off a fold.
+// Common neck profile relative to the base of the cervical spine.
+const neckProfile=[[-.043,.1,.087,.006],[.002,.092,.082,.006],[.016,.075,.073,.001],
+ [.039,.066,.066,-.004],[.066,.066,.07,-.008],[.093,.076,.077,-.006],[.137,.085,.081,0]];
 function makeSuit(parent,kit,body,legs,arms){
  const fitted=!!kit.fitted,[jacket,pants]=kit.look,swim=fitted&&kit.look[9]===1;
  // The discarded jacket wraps around the pelvis. The front hem is gathered
@@ -7829,7 +7832,7 @@ function makeSuit(parent,kit,body,legs,arms){
        // The top edge of a sleeve runs down to the armpit on the inside.
        // Match the print to this edge instead of wrapping the shoulder
        // stripe around the underside of the whole arm.
-       let panelY=map.top-y*1000;
+       let panelY=max(0,map.top-y*1000);
        if(part===2&&!swim&&y>0){
          const boundary=(fitted?168-112*dx*side:170-123*dx*side)*map.length/panels[0].length;
          const end=profile.at(-1)[0];
@@ -7844,8 +7847,11 @@ function makeSuit(parent,kit,body,legs,arms){
      }
    }
  }
- tailor(0,null,fitted?[[.017,.183,.121,.016],[.058,.175,.112,.014],[.105,.155,.105,.009],[.155,.137,.098,.005],[.193,.134,.097,0,0,0],[.232,.144,.109,-.007],[.269,.17,.118,-.009],[.307,.187,.121,-.01],[.343,.199,.124,-.009],[.374,.201,.125,-.008],[.409,.2,.122,-.007],[.442,.199,.12,-.006],[.469,.2,.117,-.004],[.491,.19,.106],[.51,.166,.096],[.532,.112,.091],[.556,.091,.082]]:
-   [[-.087,.164,.13,.01],[-.072,.209,.156,.01],[-.041,.213,.16,.006],[.012,.214,.157],[.067,.205,.152],[.142,.197,.146],[.201,.201,.149],[.296,.215,.152],[.378,.232,.157],[.46,.236,.15],[.505,.215,.131],[.544,.147,.121],[.578,.083,.081]],swim?144:72,90);
+ // Exposed shoulders continue straight into the neck. A separate collar
+ // covers this edge on a jacket, but would leave a hole on bare skin.
+ const neck=swim?neckProfile.slice(1).map(([y,w,d,z])=>[body.collar.position.y+y,w,d,body.collar.position.z+z]):[[.556,.091,.082]];
+ tailor(0,null,fitted?[[.017,.183,.121,.016],[.058,.175,.112,.014],[.105,.155,.105,.009],[.155,.137,.098,.005],[.193,.134,.097,0,0,0],[.232,.144,.109,-.007],[.269,.17,.118,-.009],[.307,.187,.121,-.01],[.343,.199,.124,-.009],[.374,.201,.125,-.008],[.409,.2,.122,-.007],[.442,.199,.12,-.006],[.469,.2,.117,-.004],[.491,.19,.106],[.51,.166,.096],[.532,.112,.091],...neck]:
+   [[-.087,.164,.13,.01],[-.072,.209,.156,.01],[-.041,.213,.16,.006],[.012,.214,.157],[.067,.205,.152],[.142,.197,.146],[.201,.201,.149],[.296,.215,.152],[.378,.232,.157],[.46,.236,.15],[.505,.215,.131],[.544,.147,.121],[.578,.083,.081]],swim?144:72,swim?110:90);
  for(const leg of legs)tailor(1,leg,fitted?
   [[-.355,.079,.086],[-.342,.098,.105],[-.307,.098,.104],[-.252,.089,.099],[-.184,.078,.09,.005],[-.116,.073,.083,.009],[-.063,.072,.076,.004],[-.012,.076,.081],[.019,.077,.081,-.003],[.086,.076,.08],[.19,.083,.09,.003],[.26,.089,.095,.004],[.336,.094,.102,.006],[.399,.096,.109,.008],[.451,.093,.102,.008],[.468,.088,.104,.008]]:
   [[-.355,.082,.083],[-.339,.106,.107],[-.276,.103,.106],[-.213,.1,.105],[-.162,.098,.1],[-.094,.101,.098],[-.021,.104,.105],[.036,.103,.104],[.107,.111,.101],[.172,.115,.107],[.266,.117,.119],[.337,.116,.128],[.408,.105,.126],[.448,.096,.12],[.493,.046,.058]],fitted?48:40,106);
@@ -7895,7 +7901,7 @@ function makeSuit(parent,kit,body,legs,arms){
    // A straight strap follows a vertical section at a fixed distance from
    // the spine, including the turn over the shoulder and down the back.
    const widthAt=y=>{
-     const v=(y-.017)/.539*(grid.length-1),i=floor(v);
+     const v=(y-grid[0].y)/(grid.at(-1).y-grid[0].y)*(grid.length-1),i=floor(v);
      return lerp(grid[i].vertices[n/2].x,grid[i+1].vertices[n/2].x,v-i);
    };
    const strap=[[-.008,0,.42],[-.007,.003,.85],[-.005,.004,1],[.005,.004,1],[.007,.003,.85],[.008,0,.42]];
@@ -7968,7 +7974,7 @@ function makeSuit(parent,kit,body,legs,arms){
  }
 
  const lower=v3(),upper=v3(),bend=v3(),ex=v3(),ey=v3(),ez=v3(),origin=v3();
- const rot=new T.Quaternion(),pelvis=new T.Quaternion(),frame=new T.Matrix4(),hub=body.hub;
+ const rot=new T.Quaternion(),pelvis=new T.Quaternion(),neckTurn=new T.Quaternion(),frame=new T.Matrix4(),hub=body.hub;
  const air=v3(),inv=new T.Quaternion(),hipPanel=v3();
  const lastVelocity=v3(),inertia=v3(),speed=v3(),force=v3(),motion=v3(),up=v3();
  let lastClock=-1,lastFlex=0,lastRider;
@@ -8035,7 +8041,16 @@ function makeSuit(parent,kit,body,legs,arms){
          pressure=flex;
        }else{
          rot.copy(pelvis).slerp(hub.quaternion,smooth(.018,.417,y));
-         origin.set(0,y*hub.scale.y,0).applyQuaternion(rot).add(hub.position);
+         origin.set(0,y*hub.scale.y,0);
+         if(swim&&y>.519){
+           // Anchor the trapezius to the torso and progressively inherit
+           // the neck rotation, also when the head turns over a shoulder.
+           neckTurn.identity().slerp(body.collar.quaternion,smooth(.519,.604,y));
+           hipPanel.copy(body.collar.position);hipPanel.y*=hub.scale.y;
+           origin.sub(hipPanel).applyQuaternion(neckTurn).add(hipPanel);
+         }
+         origin.applyQuaternion(rot).add(hub.position);
+         if(swim&&y>.519)rot.multiply(neckTurn);
          pressure=lean;roll=clamp(.83*lean+.35*abs(curl));
        }
        ex.copy(axisX).applyQuaternion(rot);ez.set(0,0,1).applyQuaternion(rot);
@@ -8170,10 +8185,12 @@ function makeTorso(parent,kit){
  const collar=group(hub,0,.542,-.009),head=group(collar,0,.168,-.017);
  const skin=kit.fitted?0xebb08d:0xd69a78;
  if(kit.fitted)head.scale.setScalar(.94);
- const neck=group(null),face=group(null),shell=group(null);
- cloth(neck,skin,[[-.043,.1,.087,.006],[-.012,.086,.077,.004],[.012,.072,.069],
-   [.037,.066,.066,-.004],[.066,.066,.07,-.008],[.093,.076,.077,-.006],[.137,.085,.081]],28,0);
- bake(neck,collar,vertexMaterial);
+ const face=group(null),shell=group(null);
+ if(!kit.look[9]){
+   const neck=group(null);
+   cloth(neck,skin,neckProfile,28,0);
+   bake(neck,collar,vertexMaterial);
+ }
  // The goggles cover the eyes. Shape cheeks, jaw, nose and chin as a
  // continuous surface down to the neck, with the buckle under the jaw.
  const jaw=cloth(face,skin,[[-.152,.003,.004,-.09],[-.149,.027,.029,-.09],[-.143,.045,.049,-.081],
