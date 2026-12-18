@@ -588,11 +588,12 @@ button{min-width:24px;min-height:24px}
 .room .lanOptions a{line-height:2}
 .room .shareCode,.roster>div{display:flex;align-items:center;gap:8px}
 .room .shareCode{justify-content:space-between;padding:12px 15px;background:#06172d88;border:1px solid #d7faff24;border-radius:13px}
+.room .shareCode>div{max-width:100%}
 .room .shareCode button{padding:0 13px}
 .room .shareCode.lanInvite{flex-wrap:wrap;gap:12px}
 .room .lanInvite button{min-width:120px;flex:1}
 .room .lanInvite kbd{font-size:12px;color:inherit;border:1px solid #fff6}
-#roomAddress{font:600 17px/1.6 ui-monospace,Menlo,monospace;user-select:all;color:#80e3ff;letter-spacing:-.4px;max-width:100%}
+#roomAddress{font:600 clamp(11px,3.7vw,15px)/1.6 ui-monospace,Menlo,monospace;user-select:all;color:#80e3ff;letter-spacing:-.4px;max-width:100%;overflow-wrap:anywhere}
 select#roomAddress{display:block;background:#10293e;border:1px solid #b6eaff42;border-radius:8px;padding:5px 0;margin-top:5px}
 #readyBtn{min-width:132px;font-size:15px;min-height:48px;padding:0 15px}
 #readyBtn[aria-pressed=true]{background:#14594fef;border:1px solid #8fe9d4;color:#dffff5}
@@ -12936,7 +12937,7 @@ function fittingRoom(){
 // slots and forwards validated poses. The local launcher just pairs sockets.
 // The optional launcher serves this same page with its local role and IPs.
 const lan=document.querySelector('meta[name="thaiwoo-lan"]');
-const lanHosts=lan?.dataset.ips.split(' ').filter(Boolean).map(ip=>ip+':'+location.port)||[];
+const lanHosts=lan?.dataset.ips.split(' ').filter(Boolean).map(ip=>'http://'+ip+':'+location.port+'/')||[];
 let room=null;
 const players=new Map(),roomSize=12;
 const motionIndex=Object.fromEntries(riderFields.map((k,i)=>[k,i]));
@@ -13045,10 +13046,10 @@ function enterRoom(){
  const msg=$('roomMessage');
  if(!lan){
    const input=$('lanAddress');
-   const ip=input.value.trim().replace(/^http:\/\//i,'').replace(/\/$/,'').replace(/:18080$/,'');
+   const ip=input.value.trim().replace(/^https?:\/\//i,'').replace(/\/$/,'').replace(/:18080$/,'');
    if(!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|127\.0\.0\.1$)/.test(ip)||
       ip.split('.').length!==4||!ip.split('.').every(v=>/^(0|[1-9]\d{0,2})$/.test(v)&&+v<256)){
-     msg.textContent='请粘贴房主的局域网地址，例如 192.168.1.23:18080。';input.focus();return;
+     msg.textContent='请粘贴房主的局域网地址，例如 http://192.168.1.23:18080/。';input.focus();return;
    }
    location.assign('http://'+ip+':18080/');return;
  }
@@ -14291,13 +14292,13 @@ function openPanel(kind,back=false){
    const status='<div id="roomMessage" role="status"></div>';
    if(room?.active){
      if(room.host){
-       const addr=lanHosts.length>1?`<select id="roomAddress" aria-label="分享的局域网地址">${lanHosts.map(ip=>`<option${room.address===ip?' selected':''}>${ip}</option>`).join('')}</select>`:
+       const addr=lanHosts.length>1?`<select id="roomAddress" aria-label="分享的局域网地址">${lanHosts.map(url=>`<option${room.address===url?' selected':''}>${url}</option>`).join('')}</select>`:
          `<div id="roomAddress">${room.address||'未检测到内网 IPv4'}</div>`;
        body=`<div class="shareCode lanInvite"><div><small>邀请地址</small>${addr}</div>
          <button class="subtle" data-do="copyAddress" id="copyStatus" ${room.address?'':'disabled'}>复制地址 <kbd>I</kbd></button></div>
-         <p class="note">${room.address?'将地址发给同一局域网的朋友。粘贴到浏览器地址栏即可打开。请保持本页和启动器开启。':'请连接局域网后重启本地启动器。'}</p>`;
+         <p class="note">${room.address?'把完整地址发给同一局域网的朋友。若提示 SSL 错误，请在浏览器地址栏把 https:// 改回 http://。请保持本页和启动器开启。':'请连接局域网后重启本地启动器。'}</p>`;
      }else{
-       body=`<div class="shareCode"><div><small>房主地址</small><div id="roomAddress">${location.host}</div></div></div>`;
+       body=`<div class="shareCode"><div><small>房主地址</small><div id="roomAddress">${location.origin}/</div></div></div>`;
      }
      body+=`<section id="raceLobby"></section><h3 id="roomCount"></h3><div class="roster" id="roster"></div>${status}
        <div class="dialogActions">${control('studio','换装','jacket')}${control('leaveRoom',room.host?'解散房间':'退出房间')}<button class="go" id="roomEnter" data-do="resume" hidden>${icon('play')}<span id="roomEnterLabel">进入雪场</span></button></div>`;
@@ -14307,9 +14308,10 @@ function openPanel(kind,back=false){
      title=host?'开启局域网雪场':'加入局域网雪场';
      body=`${nameField}
        <button class="go create" data-do="joinRoom">${icon('jacket')}下一步 · 定制角色</button>
-       ${status}<p class="note">${host?'这台电脑将作为房主，朋友用你的局域网地址加入。':'房主地址为 '+location.host+'。'}<br>进房时随机搭配一次，确认造型后随时可以换装。</p><p class="note">仅在可信局域网使用。</p>`;
+       ${status}<p class="note">${host?'这台电脑将作为房主，朋友用你的局域网地址加入。':'房主地址 '+location.origin+'/'}<br>进房时随机搭配一次，确认造型后随时可以换装。</p><p class="note">仅在可信局域网使用。</p>`;
    }else{
-     body=`<label>房主地址<input id="lanAddress" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 192.168.1.23:18080"></label>
+     body=`<label>房主地址<input id="lanAddress" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.23:18080/"></label>
+       <p class="note">将通过 HTTP 连接房主，请仅在可信局域网使用。</p>
        <button class="go create" data-do="joinRoom">${icon('arrow')}前往雪场</button>
        ${status}
        <div class="lanOptions"><b>在这台电脑开房</b>

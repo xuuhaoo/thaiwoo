@@ -104,7 +104,8 @@ server.on('error', err => {
 server.listen(port, '0.0.0.0', () => {
   const url = 'http://' + local + ':' + port + '/';
   console.log('房主请打开 ' + url + ' 并保持网页和本窗口开启。');
-  for (const ip of addresses) console.log('朋友在浏览器中打开 ' + ip + ':' + port);
+  for (const ip of addresses) console.log('朋友在浏览器地址栏打开 http://' + ip + ':' + port + '/');
+  if (addresses.length) console.log('请保留开头的 http://，误用 https:// 会出现 SSL 错误。');
   if (!addresses.length) console.log('未找到内网 IPv4 地址，请接入局域网后重新启动。');
   console.log('请仅在可信局域网使用。按 Ctrl+C 停止服务。');
   if (process.argv.includes('--open') && process.platform === 'darwin') {
